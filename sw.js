@@ -1,23 +1,28 @@
-/* Service worker: lưu sẵn file để app chạy offline.
-   Có mạng: luôn lấy bản MỚI NHẤT từ GitHub (nên cập nhật code là máy tự nhận).
-   Mất mạng: dùng bản đã lưu. Khi sửa code, đổi số phiên bản CACHE (v7 -> v8). */
-const CACHE = 'mechivas-v7';
+/* Service worker: lưu sẵn toàn bộ file để app mở nhanh và chạy được khi mất mạng.
+   MỖI LẦN SỬA CODE: đổi số ở 3 chỗ: CACHE ở đây, APP_VERSION trong app.js, ?v= trong index.html.
+   Máy thấy số mới sẽ tải trọn bộ file mới rồi tự mở lại app. Không đụng tới dữ liệu đã lưu. */
+const PREFIX = 'mechivas-';
+const CACHE = PREFIX + 'v8';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'data.js', 'manifest.json', 'qr.png',
   'lib/html2canvas.min.js', 'lib/jspdf.umd.min.js', 'lib/exceljs.min.js',
-  'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
+  'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'];
+
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => Promise.all(FILES.map(f => c.add(new Request(f, { cache: 'reload' }))))));
-  self.skipWaiting();
+  // Tải đủ hết mới dùng bản mới; thiếu một file thì máy vẫn giữ bản cũ
+  e.waitUntil(caches.open(CACHE)
+    .then(c => Promise.all(FILES.map(f => c.add(new Request(f, { cache: 'reload' })))))
+    .then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))));
-  self.clients.claim();
+  // Chỉ dọn bản cũ của app này, không đụng tới app khác cùng địa chỉ github.io
+  e.waitUntil(caches.keys()
+    .then(ks => Promise.all(ks.filter(k => k.startsWith(PREFIX) && k !== CACHE).map(k => caches.delete(k))))
+    .then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', e => {
-  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
-  e.respondWith(
-    fetch(e.request.url, { cache: 'no-cache' })
-      .then(res => { if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); } return res; })
-      .catch(() => caches.match(e.request, { ignoreSearch: true }))
-  );
+  const u = new URL(e.request.url);
+  if (e.request.method !== 'GET' || u.origin !== location.origin || u.searchParams.has('_')) return; // ?_=... : luôn lấy từ mạng
+  e.respondWith(caches.open(CACHE)
+    .then(c => c.match(e.request, { ignoreSearch: true }))
+    .then(r => r || fetch(e.request)));
 });
