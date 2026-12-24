@@ -3,28 +3,32 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0f5661">
+<meta name="theme-color" content="#f6f3ee">
 <meta name="format-detection" content="telephone=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Mẹ Chivas">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="manifest" href="manifest.json">
-<link rel="icon" href="icons/icon-192.png">
-<link rel="apple-touch-icon" href="icons/icon-180.png">
+<!-- default: nền sáng, chữ giờ và pin màu đen, trang phủ kín tới mép dưới iPhone. Đừng đổi lại black-translucent (sẽ hở một dải ở mép dưới) -->
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<!-- sửa code thì đổi luôn số ?v= ở đây cho khớp APP_VERSION. Đổi icon thì đặt TÊN FILE MỚI, iPhone nhớ icon theo tên file -->
+<link rel="manifest" href="manifest.json?v=9">
+<link rel="icon" href="icons/hoadon-192.png">
+<link rel="apple-touch-icon" href="icons/hoadon-180.png">
 <title>Mẹ Chivas - Hóa đơn</title>
-<!-- sửa code thì đổi luôn số ?v= ở đây cho khớp APP_VERSION -->
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
-<div class="sky" aria-hidden="true"></div>
-<main id="main"><div id="view"></div></main>
-<div class="top"><h1 id="title"></h1><button id="topAct" hidden></button></div>
-<button id="selbar" hidden></button>
-<nav class="tabs" id="tabs"></nav>
+<div class="amb" aria-hidden="true"></div>
+<div class="cap" aria-hidden="true"></div>
+<main id="main">
+  <header class="top"><div><small id="shop"></small><h1 id="title"></h1></div><button id="topAct" hidden></button></header>
+  <div id="view"></div>
+</main>
+<div id="dock"><button id="selbar" hidden></button><nav id="tabs" aria-label="Mục chính"></nav></div>
 <div id="modalRoot"></div>
 <div id="toast" role="status" aria-live="polite"></div>
-<script src="data.js?v=8"></script>
-<script src="app.js?v=8"></script>
+<div class="band" aria-hidden="true"></div>
+<script src="data.js?v=9"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>

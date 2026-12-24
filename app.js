@@ -1,6 +1,5 @@
 'use strict';
-const APP_VERSION = 'v8'; // <<< MỖI LẦN SỬA CODE: đổi số ở 3 chỗ: đây, CACHE trong sw.js, ?v= trong index.html
-const APP_BUILD = '24/12/2026';
+const APP_VERSION = 'v9'; // <<< MỖI LẦN SỬA CODE: đổi số ở 3 chỗ: đây, CACHE trong sw.js, ?v= trong index.html
 /* =====================================================
    Mẹ Chivas - Quản lý sản phẩm & hóa đơn (PWA, chạy offline)
    1) Tiện ích   2) Cơ sở dữ liệu   3) Cửa sổ, chia sẻ file   4) Sản phẩm
@@ -25,26 +24,31 @@ const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(naviga
 const isMobile = isIOS || /Android/.test(navigator.userAgent);
 const isStandalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 
+/* Bộ icon nét mảnh, khung 24x24. Thanh dưới: mục đang mở được tô đặc (xem #tabs .on trong style.css) */
+const GEAR = 'M12 3C12.39 3 12.86 2.78 13.17 3.12S13.6 4.67 13.86 5.05S14.45 5.27 14.74 5.39S15.14 5.85 15.6 5.77S16.99 4.92 17.45 4.89S18.09 5.36 18.36 5.64S19.13 6.09 19.11 6.55S18.31 7.95 18.23 8.4S18.49 8.97 18.61 9.26S18.57 9.88 18.95 10.14S20.54 10.52 20.88 10.83S21 11.61 21 12S21.22 12.86 20.88 13.17S19.33 13.6 18.95 13.86S18.73 14.45 18.61 14.74S18.15 15.14 18.23 15.6S19.08 16.99 19.11 17.45S18.64 18.09 18.36 18.36S17.91 19.13 17.45 19.11S16.05 18.31 15.6 18.23S15.03 18.49 14.74 18.61S14.12 18.57 13.86 18.95S13.48 20.54 13.17 20.88S12.39 21 12 21S11.14 21.22 10.83 20.88S10.4 19.33 10.14 18.95S9.55 18.73 9.26 18.61S8.86 18.15 8.4 18.23S7.01 19.08 6.55 19.11S5.91 18.64 5.64 18.36S4.87 17.91 4.89 17.45S5.69 16.05 5.77 15.6S5.51 15.03 5.39 14.74S5.43 14.12 5.05 13.86S3.46 13.48 3.12 13.17S3 12.39 3 12S2.78 11.14 3.12 10.83S4.67 10.4 5.05 10.14S5.27 9.55 5.39 9.26S5.85 8.86 5.77 8.4S4.92 7.01 4.89 6.55S5.36 5.91 5.64 5.64S6.09 4.87 6.55 4.89S7.95 5.69 8.4 5.77S8.97 5.51 9.26 5.39S9.88 5.43 10.14 5.05S10.52 3.46 10.83 3.12S11.61 3 12 3z';
 const ICONS = {
-  box: '<path d="M12 3 4 7v10l8 4 8-4V7z"/><path d="m4 7 8 4 8-4M12 11v10"/>',
-  bill: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9.5 8h5M9.5 12h5"/>',
-  chart: '<path d="M5 20v-7M12 20V5M19 20v-10"/>',
-  gear: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
-  plus: '<path d="M12 5v14M5 12h14"/>', minus: '<path d="M5 12h14"/>', x: '<path d="m6 6 12 12M18 6 6 18"/>',
-  search: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/>',
-  camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
-  image: '<rect x="4" y="5" width="16" height="14" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="m5 18 5-5 3 3 3-3 4 4"/>',
-  trash: '<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>',
-  share: '<path d="M12 15V4M8 7.5 12 4l4 3.5M7 11H5v9h14v-9h-2"/>',
-  down: '<path d="M12 4v11M8 11.5l4 3.5 4-3.5M5 20h14"/>', up: '<path d="M12 16V5M8 8.5 12 5l4 3.5M5 20h14"/>',
-  file: '<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/>',
-  table: '<rect x="4" y="5" width="16" height="14" rx="1.5"/><path d="M4 10h16M4 14.5h16M10 5v14"/>',
-  pen: '<path d="m5 19 1-4L16 5l3 3L9 18z"/>',
-  copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V4H4v11h5"/>',
-  sync: '<path d="M19 8a8 8 0 0 0-14.5 2M5 16a8 8 0 0 0 14.5-2M19 4v4h-4M5 20v-4h4"/>'
+  box: '<rect x="4" y="4" width="6.6" height="6.6" rx="2"/><rect x="13.4" y="4" width="6.6" height="6.6" rx="2"/><rect x="4" y="13.4" width="6.6" height="6.6" rx="2"/><circle cx="16.7" cy="16.7" r="3.3"/>',
+  bill: '<path d="M6 19.9V6.2A2.7 2.7 0 0 1 8.7 3.5h6.6A2.7 2.7 0 0 1 18 6.2v13.7l-2-1.4-2 1.4-2-1.4-2 1.4-2-1.4z"/><path class="cut" d="M9.4 8.3h5.2M9.4 12h5.2"/>',
+  chart: '<rect x="4" y="12.4" width="4" height="7.6" rx="1.6"/><rect x="10" y="8" width="4" height="12" rx="1.6"/><rect x="16" y="4" width="4" height="16" rx="1.6"/>',
+  gear: `<path fill-rule="evenodd" d="${GEAR}M12 9.1a2.9 2.9 0 1 0 0 5.8 2.9 2.9 0 0 0 0-5.8z"/>`,
+  plus: '<path d="M12 5.4v13.2M5.4 12h13.2"/>', minus: '<path d="M5.4 12h13.2"/>', x: '<path d="m6.6 6.6 10.8 10.8M17.4 6.6 6.6 17.4"/>',
+  chev: '<path d="m9.4 6.2 5.8 5.8-5.8 5.8"/>', check: '<path d="m5.4 12.6 4.4 4.3 8.8-9.4"/>',
+  search: '<circle cx="10.8" cy="10.8" r="6.3"/><path d="m15.5 15.5 4.3 4.3"/>',
+  camera: '<path d="M3.8 9.4a2.4 2.4 0 0 1 2.4-2.4h1c.6 0 1.1-.3 1.4-.8l.6-.9c.4-.5.9-.8 1.5-.8h2.6c.6 0 1.1.3 1.5.8l.6.9c.3.5.8.8 1.4.8h1a2.4 2.4 0 0 1 2.4 2.4v7.2a2.4 2.4 0 0 1-2.4 2.4H6.2a2.4 2.4 0 0 1-2.4-2.4z"/><circle cx="12" cy="12.8" r="3.3"/>',
+  image: '<rect x="3.8" y="4.8" width="16.4" height="14.4" rx="3.2"/><circle cx="8.8" cy="9.7" r="1.4"/><path d="m4.2 16.9 3.9-3.7a1.7 1.7 0 0 1 2.3 0l2.2 2.1 1.5-1.4a1.7 1.7 0 0 1 2.3 0l3.5 3.3"/>',
+  trash: '<path d="M4.8 7h14.4M9 7V5.6A1.6 1.6 0 0 1 10.6 4h2.8A1.6 1.6 0 0 1 15 5.6V7M6.6 7l.7 10.9A2.2 2.2 0 0 0 9.5 20h5a2.2 2.2 0 0 0 2.2-2.1L17.4 7M10.3 10.8v5.4M13.7 10.8v5.4"/>',
+  share: '<path d="M12 14.6V3.9M8.4 7.3 12 3.7l3.6 3.6M8 10.3h-.6A2.4 2.4 0 0 0 5 12.7v5.1a2.4 2.4 0 0 0 2.4 2.4h9.2a2.4 2.4 0 0 0 2.4-2.4v-5.1a2.4 2.4 0 0 0-2.4-2.4H16"/>',
+  down: '<path d="M12 4v10.4M8.2 10.8l3.8 3.8 3.8-3.8M4.6 15.4v2.2A2.4 2.4 0 0 0 7 20h10a2.4 2.4 0 0 0 2.4-2.4v-2.2"/>',
+  up: '<path d="M12 14.8V4.4M8.2 8 12 4.2 15.8 8M4.6 15.4v2.2A2.4 2.4 0 0 0 7 20h10a2.4 2.4 0 0 0 2.4-2.4v-2.2"/>',
+  file: '<path d="M13.6 3.8H8.2A2.4 2.4 0 0 0 5.8 6.2v11.6a2.4 2.4 0 0 0 2.4 2.4h7.6a2.4 2.4 0 0 0 2.4-2.4V8.4zM13.6 3.8v3a1.6 1.6 0 0 0 1.6 1.6h3M9.2 12.9h5.6M9.2 16.2h3.4"/>',
+  table: '<rect x="3.8" y="4.8" width="16.4" height="14.4" rx="3"/><path d="M3.8 9.8h16.4M3.8 14.5h16.4M9.8 9.8v9.4"/>',
+  pen: '<path d="m4.7 19.3.9-4L15.8 5.1a2.2 2.2 0 0 1 3.1 3.1L8.7 18.4zM13.9 7l3.1 3.1"/>',
+  copy: '<rect x="8.6" y="8.6" width="11.6" height="11.6" rx="2.8"/><path d="M15.4 8.6V6.4A2.6 2.6 0 0 0 12.8 3.8H6.4a2.6 2.6 0 0 0-2.6 2.6v6.4a2.6 2.6 0 0 0 2.6 2.6h2.2"/>',
+  sync: '<path d="M19.5 10.4A7.7 7.7 0 0 0 5.8 7.5M4.5 13.6a7.7 7.7 0 0 0 13.7 2.9M5.6 3.9v3.7h3.7M18.4 20.1v-3.7h-3.7"/>'
 };
 const ic = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]}</svg>`;
-
+const vnd = n => `${fmt(n)}<i class="d">đ</i>`; // chữ đ nhỏ và nhạt hơn con số
+const grow = el => { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; }; // ô chữ tự cao theo nội dung
 let toastTimer;
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), 2400); }
 
@@ -63,7 +67,7 @@ document.addEventListener('input', e => {
 }, true);
 document.addEventListener('change', e => { if (e.target.matches?.('[data-money]')) { const v = money(e.target); e.target.value = isNaN(v) ? '' : fmt(v); } }, true);
 document.addEventListener('keydown', e => {
-  if (e.key === 'Enter' && e.target.matches?.('input')) e.target.blur();
+  if (e.key === 'Enter' && e.target.matches?.('input,textarea')) { e.preventDefault(); e.target.blur(); }
   if (e.key === 'Escape' && sheets.length) sheets[sheets.length - 1].close();
 });
 
@@ -119,23 +123,32 @@ const fail = e => { console.error(e); tell('Chưa lưu được', e?.name === 'Q
 /* ---------- 3. Cửa sổ nổi, ảnh, chia sẻ file ---------- */
 const sheets = [];
 let guard = false, reloadLater = false;
-function sheet({ title, body, foot = '', lock = false, onclose }) {
-  const el = document.createElement('div');
-  el.className = 'modal';
-  el.innerHTML = `<section class="sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="sh"><b>${esc(title)}</b><button class="x" data-close aria-label="Đóng">${ic('x')}</button></div><div class="sb">${body}</div>${foot ? `<div class="sf">${foot}</div>` : ''}</section>`;
+function sheet({ title, body, foot = '', lock = false, alert = false, onclose }) {
+  const el = document.createElement('div'), page = document.documentElement.classList, drag = !lock && !alert;
+  el.className = 'modal' + (alert ? ' al' : '');
+  el.innerHTML = `<section class="sheet${drag ? ' dr' : ''}" role="${alert ? 'alertdialog' : 'dialog'}" aria-modal="true" aria-label="${esc(title)}"><div class="sh"><b>${esc(title)}</b>${alert ? '' : `<button class="x" data-close aria-label="Đóng">${ic('x')}</button>`}</div><div class="sb">${body}</div>${foot ? `<div class="sf">${foot}</div>` : ''}</section>`;
   el.q = s => el.querySelector(s);
   el.close = () => {
     if (el.gone) return; el.gone = true;
-    sheets.splice(sheets.indexOf(el), 1); document.body.classList.toggle('deep', sheets.length > 0);
-    el.classList.add('out'); setTimeout(() => el.remove(), 200);
+    sheets.splice(sheets.indexOf(el), 1); page.toggle('lock', sheets.length > 0);
+    el.classList.add('out'); setTimeout(() => el.remove(), 280);
     onclose?.();
     if (reloadLater && !sheets.length) location.reload();
   };
   // lock: cửa sổ đang nhập liệu thì chạm ra ngoài không bị đóng mất chữ đã gõ
   el.addEventListener('click', e => { if (e.target.closest('[data-close]') || (e.target === el && !lock)) el.close(); });
-  $('#modalRoot').appendChild(el); sheets.push(el); document.body.classList.add('deep');
+  if (drag) dragDown(el.q('.sheet'), el.q('.sh'), el.close);
+  $('#modalRoot').appendChild(el); sheets.push(el); page.add('lock');
   if (!isIOS && !guard) { guard = true; history.pushState({ guard: 1 }, ''); } // nút Back của Android đóng cửa sổ thay vì thoát app
   return el;
+}
+// Vuốt phần tiêu đề xuống để đóng cửa sổ
+function dragDown(box, bar, close) {
+  let y = 0, dy = 0;
+  bar.addEventListener('touchstart', e => { y = e.touches[0].clientY; dy = 0; box.style.transition = 'none'; }, { passive: true });
+  bar.addEventListener('touchmove', e => { dy = Math.max(0, e.touches[0].clientY - y); box.style.transform = `translateY(${dy}px)`; }, { passive: true });
+  const end = () => { box.style.transition = ''; if (dy > 90) close(); else box.style.transform = ''; };
+  bar.addEventListener('touchend', end); bar.addEventListener('touchcancel', end);
 }
 addEventListener('popstate', () => {
   guard = false;
@@ -143,11 +156,10 @@ addEventListener('popstate', () => {
 });
 const ask = (title, msg, ok = 'Đồng ý', bad = false) => new Promise(res => {
   let v = false;
-  const m = sheet({ title, body: `<p style="margin:4px 0 12px">${esc(msg)}</p>`, foot: `<button class="btn alt" data-close>Không</button><button class="btn${bad ? ' bad' : ''}" data-ok>${esc(ok)}</button>`, onclose: () => res(v) });
+  const m = sheet({ title, alert: true, body: `<p>${esc(msg)}</p>`, foot: `<button class="btn alt" data-close>Không</button><button class="btn${bad ? ' red' : ''}" data-ok>${esc(ok)}</button>`, onclose: () => res(v) });
   m.q('[data-ok]').onclick = () => { v = true; m.close(); };
 });
-const tell = (title, msg) => sheet({ title, body: `<p style="margin:4px 0 12px">${esc(msg)}</p>`, foot: '<button class="btn" data-close>Đã hiểu</button>' });
-
+const tell = (title, msg) => sheet({ title, alert: true, body: `<p>${esc(msg)}</p>`, foot: '<button class="btn" data-close>Đã hiểu</button>' });
 const pickFile = (accept, camera) => new Promise(res => {
   const i = document.createElement('input');
   i.type = 'file'; i.accept = accept; if (camera) i.setAttribute('capture', 'environment');
@@ -171,7 +183,7 @@ async function drawImg(file, sizes, type = 'image/jpeg') { // trả về ảnh �
 }
 // Hỏi chụp hay chọn ảnh, xong gọi done(ảnh nhỏ cho danh sách, ảnh lớn để xem)
 function choosePhoto(title, done) {
-  const m = sheet({ title, body: `<button class="btn full" data-cam="1">${ic('camera')}Chụp ảnh</button><button class="btn alt full" data-cam="0">${ic('image')}Chọn ảnh có sẵn</button>` });
+  const m = sheet({ title, body: `<div class="group">${[[1, 'camera', 'Chụp ảnh'], [0, 'image', 'Chọn ảnh có sẵn']].map(([k, i, s]) => `<button class="act" data-cam="${k}"><span class="tile">${ic(i)}</span><span class="nm"><b>${s}</b></span>${ic('chev')}</button>`).join('')}</div>` });
   m.addEventListener('click', async e => {
     const b = e.target.closest('[data-cam]'); if (!b) return;
     const f = await pickFile('image/*', b.dataset.cam === '1'); if (!f) return;
@@ -192,7 +204,7 @@ async function deliver(files, share = isIOS) {
       if (e.name === 'AbortError') return false;
       if (e.name === 'NotAllowedError') return new Promise(res => { // tạo file hơi lâu nên máy đòi chạm lại một lần
         let v = false;
-        const m = sheet({ title: 'File đã sẵn sàng', body: `<p class="hint">${files.map(f => esc(f.name)).join(', ')}</p>`, foot: `<button class="btn" data-go>${ic('share')}Gửi hoặc lưu</button>`, onclose: () => res(v) });
+        const m = sheet({ title: 'File đã sẵn sàng', body: `<p>${files.map(f => esc(f.name)).join(', ')}</p>`, foot: `<button class="btn" data-go>${ic('share')}Gửi hoặc lưu</button>`, onclose: () => res(v) });
         m.q('[data-go]').onclick = async () => { try { await navigator.share({ files }); v = true; } catch (x) { if (x.name !== 'AbortError') { files.forEach(download); v = true; } } m.close(); };
       });
     }
@@ -206,49 +218,60 @@ async function deliver(files, share = isIOS) {
 let tab = 'products', mode = 'sell', q = '';
 const TABS = [['products', 'box', 'Sản phẩm'], ['bills', 'bill', 'Hóa đơn'], ['stats', 'chart', 'Thống kê'], ['settings', 'gear', 'Cài đặt']];
 const backupDue = () => (invoices.length || products.some(p => p.img)) && Date.now() - lastBackup > 60 * 864e5;
-function setTab(t) { tab = t; render(); $('#main').scrollTop = 0; }
+const pos = {}; // chỗ đang cuộn của từng mục, để quay lại đúng chỗ cũ
+function setTab(t, top) {
+  if (t === tab && !top) return scrollTo({ top: 0, behavior: 'smooth' }); // chạm lại mục đang mở: về đầu trang
+  pos[tab] = scrollY; tab = t; render(); scrollTo(0, top ? 0 : pos[t] || 0);
+  if (!matchMedia('(prefers-reduced-motion:reduce)').matches) $('#view').animate?.([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 280, easing: 'cubic-bezier(.32,.72,0,1)' });
+}
+// Cuộn xuống thì phủ một lớp mờ dần ở mép trên
+const cap = () => { const s = tab === 'products' && $('.seg'); document.body.classList.toggle('stuck', scrollY > (s ? s.offsetTop + s.offsetHeight : 6)); };
 function render() {
   flushPrices();
+  const i = TABS.findIndex(t => t[0] === tab);
+  $('#tabs').style.setProperty('--i', i); document.body.dataset.tab = tab;
   document.querySelectorAll('#tabs button').forEach(b => { const on = b.dataset.t === tab; b.classList.toggle('on', on); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); });
-  $('#title').textContent = TABS.find(t => t[0] === tab)[2];
+  $('#title').textContent = TABS[i][2]; $('#shop').textContent = settings.shopName;
   $('#topAct').hidden = tab !== 'products';
   $('#view').onclick = null;
   ({ products: vProducts, bills: vBills, stats: vStats, settings: vSettings })[tab]();
-  drawBar();
+  drawBar(); cap();
 }
 function drawBar() {
   document.querySelector('#tabs [data-t=settings]').classList.toggle('dot', !!backupDue());
   const b = $('#selbar'); let html = '';
   if (tab === 'products' && mode === 'sell' && sale.lines.length) {
     const n = sale.lines.reduce((s, l) => s + l.qty, 0), code = sale.edit && invoices.find(v => v.id === sale.edit)?.code;
-    html = `<span>${fmt(saleSum().total)} đ<small>${code ? 'Đang sửa ' + esc(code) : n + ' sản phẩm'}</small></span><i>${code ? 'Xem lại' : 'Tạo hóa đơn'}</i>`;
+    html = `<span><small>${code ? 'Đang sửa ' + esc(code) : n + ' sản phẩm'}</small><b>${vnd(saleSum().total)}</b></span><i>${code ? 'Xem lại' : 'Tạo hóa đơn'}</i>`;
   }
   if (tab === 'products' && mode === 'in' && stockIn.length)
-    html = `<span>${stockIn.reduce((s, l) => s + l.qty, 0)} sản phẩm<small>${stockIn.length} mặt hàng</small></span><i>Nhập hàng</i>`;
-  b.hidden = !html; if (html) b.innerHTML = html;
+    html = `<span><small>${stockIn.length} mặt hàng</small><b>${stockIn.reduce((s, l) => s + l.qty, 0)} sản phẩm</b></span><i>Nhập hàng</i>`;
+  b.hidden = !html; document.body.classList.toggle('bar', !!html); if (html) b.innerHTML = html;
 }
 
 const filtered = () => { const k = norm(q.trim()); return k ? products.filter(p => norm(p.name).includes(k)) : products; };
 const stockTxt = p => !isNum(p.stock) ? '' : p.stock > 0 ? `Còn ${fmt(p.stock)}` : '<span class="out">Hết hàng</span>';
-const photo = p => p.img ? `<img src="${esc(p.img)}" alt="" loading="lazy" decoding="async">` : ic('camera');
-const gainTxt = p => isNum(p.cost) ? `Lãi <span class="${p.price < p.cost ? 'neg' : 'pos'}">${fmt(p.price - p.cost)} đ</span>` : 'Chưa có giá nhập';
-const stepper = (n, extra = '') => `<div class="st"><button data-a="dec" aria-label="Bớt">${ic('minus')}</button><b>${n}</b><button data-a="inc" aria-label="Thêm">${ic('plus')}</button>${extra}</div>`;
+const photo = p => p.img ? `<img src="${esc(p.img)}" alt="" loading="lazy" decoding="async">` : ic('image');
+const gainTxt = p => isNum(p.cost) ? `Lãi <span class="${p.price < p.cost ? 'neg' : 'pos'}">${vnd(p.price - p.cost)}</span>` : 'Chưa có giá nhập';
+const stepper = n => `<div class="st"><button data-a="dec" aria-label="Bớt">${ic('minus')}</button><b>${n}</b><button data-a="inc" aria-label="Thêm">${ic('plus')}</button></div>`;
 function rowHTML(p) {
-  const n = (mode === 'in' ? stockIn : sale.lines).filter(l => l.pid === p.id).reduce((s, l) => s + l.qty, 0);
-  const ph = `<button class="ph" data-a="photo" aria-label="Ảnh ${esc(p.name)}">${photo(p)}</button>`;
-  if (mode === 'price') return `<div class="row price" data-id="${esc(p.id)}">${ph}<div class="nm"><button class="t" data-a="edit">${esc(p.name)}</button>
-    <div class="pp"><label>Giá nhập${moneyIn(p.cost, 'data-k="cost"')}</label><label>Giá bán${moneyIn(p.price, 'data-k="price"')}</label></div><small class="g">${gainTxt(p)}</small></div></div>`;
-  const st = stockTxt(p);
-  const sub = mode === 'in' ? [isNum(p.cost) ? `Giá nhập ${fmt(p.cost)} đ` : 'Chưa có giá nhập', st] : [`<b>${fmt(p.price)} đ</b>`, st];
-  return `<div class="row${n ? ' on' : ''}" data-id="${esc(p.id)}">${ph}<div class="nm"><button class="t" data-a="edit">${esc(p.name)}<small>${sub.filter(Boolean).join(' · ')}</small></button></div>
+  const id = `data-id="${esc(p.id)}"`, n = (mode === 'in' ? stockIn : sale.lines).filter(l => l.pid === p.id).reduce((s, l) => s + l.qty, 0);
+  if (mode === 'price') return `<div class="row price" ${id}><div class="ln"><button data-a="edit">${esc(p.name)}</button><span class="g">${gainTxt(p)}</span></div>
+    <div class="two"><label class="pf"><span>Nhập</span>${moneyIn(p.cost, 'data-k="cost"')}</label><label class="pf"><span>Bán</span>${moneyIn(p.price, 'data-k="price"')}</label></div></div>`;
+  const sub = [mode === 'sell' ? `<em>${vnd(p.price)}</em>` : isNum(p.cost) ? `Nhập <em>${vnd(p.cost)}</em>` : 'Chưa có giá nhập', stockTxt(p)];
+  return `<div class="row${n ? ' on' : ''}" ${id}><button class="ph" data-a="photo" aria-label="Ảnh ${esc(p.name)}">${photo(p)}</button>
+    <button class="nm t" data-a="edit"><b>${esc(p.name)}</b><small>${sub.filter(Boolean).join(' · ')}</small></button>
     ${n ? stepper(n) : `<button class="plus" data-a="inc" aria-label="Chọn ${esc(p.name)}">${ic('plus')}</button>`}</div>`;
 }
+const MODES = [['sell', 'Bán hàng'], ['in', 'Nhập hàng'], ['price', 'Sửa giá']];
 function vProducts() {
   $('#view').innerHTML = `
-    <div class="seg" role="group" aria-label="Việc cần làm">${[['sell', 'Bán hàng'], ['in', 'Nhập hàng'], ['price', 'Sửa giá']].map(([k, t]) => `<button data-m="${k}" class="${k === mode ? 'on' : ''}" aria-pressed="${k === mode}">${t}</button>`).join('')}</div>
+    <div class="seg" role="group" aria-label="Việc cần làm" style="--n:3"><span class="th"></span>${MODES.map(([k, t]) => `<button data-m="${k}">${t}</button>`).join('')}</div>
     <div class="find">${ic('search')}<input id="q" type="search" enterkeyhint="search" autocomplete="off" aria-label="Tìm sản phẩm" value="${esc(q)}"><button id="qx" aria-label="Xóa chữ tìm"${q ? '' : ' hidden'}>${ic('x')}</button></div>
     <div class="panel" id="list"></div>`;
-  $('.seg').onclick = e => { const b = e.target.closest('[data-m]'); if (b && b.dataset.m !== mode) { mode = b.dataset.m; render(); } };
+  const seg = $('.seg'), mark = () => { seg.style.setProperty('--i', MODES.findIndex(m => m[0] === mode)); seg.querySelectorAll('button').forEach(b => { const on = b.dataset.m === mode; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); };
+  mark();
+  seg.onclick = e => { const b = e.target.closest('[data-m]'); if (b && b.dataset.m !== mode) { flushPrices(); mode = b.dataset.m; mark(); drawList(); drawBar(); } };
   $('#q').oninput = e => { q = e.target.value; $('#qx').hidden = !q; flushPrices(); drawList(); };
   $('#qx').onclick = () => { q = ''; vProducts(); $('#q').focus(); };
   $('#list').onclick = onRow;
@@ -261,11 +284,11 @@ function vProducts() {
 function drawList() {
   const rows = filtered();
   $('#q').placeholder = `Tìm trong ${products.length} sản phẩm`;
-  $('#list').innerHTML = rows.map(rowHTML).join('') || `<div class="empty"><b>${products.length ? 'Không tìm thấy' : 'Chưa có sản phẩm'}</b>${products.length ? 'Thử gõ ngắn hơn, không cần dấu.' : 'Bấm Thêm ở góc trên để tạo sản phẩm đầu tiên.'}</div>`;
+  $('#list').innerHTML = rows.map(rowHTML).join('') || `<div class="empty">${ic(products.length ? 'search' : 'box')}<b>${products.length ? 'Không tìm thấy' : 'Chưa có sản phẩm'}</b>${products.length ? 'Thử gõ ngắn hơn, không cần dấu.' : 'Bấm Thêm ở góc trên để tạo sản phẩm đầu tiên.'}</div>`;
 }
-function drawRow(id) { const r = [...document.querySelectorAll('#list .row')].find(x => x.dataset.id === id), p = prod(id); if (r && p) r.outerHTML = rowHTML(p); }
+const rowOf = id => [...document.querySelectorAll('#list .row')].find(x => x.dataset.id === id);
+function drawRow(id) { const r = rowOf(id), p = prod(id); if (r && p) r.outerHTML = rowHTML(p); }
 const refreshList = () => { if (tab === 'products') { drawList(); drawBar(); } };
-
 function onRow(e) {
   const b = e.target.closest('[data-a]'), id = e.target.closest('.row')?.dataset.id, p = id && prod(id);
   if (!b || !p) return;
@@ -274,7 +297,9 @@ function onRow(e) {
   const d = b.dataset.a === 'inc' ? 1 : -1, list = mode === 'in' ? stockIn : sale.lines, l = list.find(x => x.pid === id);
   if (l) { l.qty += d; if (l.qty < 1) list.splice(list.indexOf(l), 1); }
   else if (d > 0) list.push(mode === 'in' ? { pid: id, qty: 1, cost: p.cost } : saleLine(p));
-  drawRow(id); drawBar(); saveDraft();
+  const box = rowOf(id)?.querySelector('.st b'), n = list.reduce((s, x) => s + (x.pid === id ? x.qty : 0), 0);
+  if (box && n) box.textContent = n; else drawRow(id);
+  drawBar(); saveDraft();
 }
 async function setPhoto(p, img, big) {
   const old = { img: p.img, big: p.big };
@@ -310,21 +335,22 @@ function editProduct(old) {
   const m = sheet({
     title: old ? 'Sửa sản phẩm' : 'Thêm sản phẩm', lock: true,
     body: `<button class="bigph" id="eImg"></button>
-      <label class="f">Tên sản phẩm<input id="eName" value="${esc(p.name)}" autocomplete="off" enterkeyhint="done"></label>
-      <div class="two"><label class="f">Giá nhập (đ)${moneyIn(p.cost, 'id="eCost"')}</label><label class="f">Giá bán (đ)${moneyIn(p.price, 'id="ePrice"')}</label></div>
-      <label class="f">Số lượng đang có<input id="eStock" class="n" inputmode="numeric" enterkeyhint="done" autocomplete="off" placeholder="Để trống nếu không cần đếm" value="${isNum(p.stock) ? p.stock : ''}"></label>
-      <div class="gain" id="eGain"></div>`,
-    foot: `${old ? '<button class="btn bad" id="eDel" style="flex:.5">Xóa</button>' : ''}<button class="btn" id="eSave">Lưu</button>`
+      <div class="group"><label class="fr"><span>Tên sản phẩm</span><textarea id="eName" rows="1" autocomplete="off" enterkeyhint="done">${esc(p.name)}</textarea></label>
+      <label class="fr in"><span>Giá nhập</span>${moneyIn(p.cost, 'id="eCost" placeholder="Chưa có"')}</label>
+      <label class="fr in"><span>Giá bán</span>${moneyIn(p.price, 'id="ePrice" placeholder="Bắt buộc"')}</label>
+      <label class="fr in"><span>Số lượng đang có</span><input id="eStock" inputmode="numeric" enterkeyhint="done" autocomplete="off" placeholder="Không đếm" value="${isNum(p.stock) ? p.stock : ''}"></label></div>
+      <p class="gain" id="eGain"></p>`,
+    foot: `${old ? '<button class="btn bad" id="eDel">Xóa</button>' : ''}<button class="btn" id="eSave">Lưu</button>`
   });
   const showImg = () => m.q('#eImg').innerHTML = p.img ? `<img src="${esc(p.img)}" alt="Ảnh sản phẩm">` : `<span>${ic('camera')}Thêm ảnh</span>`;
   const gain = () => {
-    const c = money(m.q('#eCost')), x = money(m.q('#ePrice'));
-    m.q('#eGain').innerHTML = isNaN(c) || isNaN(x) ? 'Gõ tắt được: 120 là 120,000 đ' : `Lãi <span class="${x < c ? 'neg' : 'pos'}">${fmt(x - c)} đ</span> mỗi sản phẩm`;
+    const c = money(m.q('#eCost')), x = money(m.q('#ePrice')); grow(m.q('#eName'));
+    m.q('#eGain').innerHTML = isNaN(c) || isNaN(x) ? 'Gõ tắt được: 120 là 120,000 đ' : `Lãi <span class="${x < c ? 'neg' : 'pos'}">${vnd(x - c)}</span> mỗi sản phẩm`;
   };
   showImg(); gain(); m.addEventListener('input', gain);
   m.q('#eImg').onclick = () => choosePhoto('Ảnh sản phẩm', (img, big) => { p.img = img; p.big = big; showImg(); });
   m.q('#eSave').onclick = async () => {
-    p.name = m.q('#eName').value.trim(); p.price = money(m.q('#ePrice'));
+    p.name = m.q('#eName').value.replace(/\s*\n\s*/g, ' ').trim(); p.price = money(m.q('#ePrice'));
     const c = money(m.q('#eCost')), s = m.q('#eStock').value.replace(/\D/g, '');
     if (isNaN(c)) delete p.cost; else p.cost = c;
     if (s) p.stock = +s; else delete p.stock;
@@ -352,7 +378,7 @@ const qtyBox = n => `<div class="st"><button data-a="dec" aria-label="Bớt">${i
 // Danh sách dòng hàng dùng chung cho đơn bán và phiếu nhập
 function lineEditor(m, lines, key, onchange) {
   const box = m.q('.lines');
-  const draw = () => box.innerHTML = lines.map((l, i) => { const p = prod(l.pid); return `<div class="row" data-i="${i}"><div class="ph">${p?.img ? photo(p) : ic('box')}</div><div class="nm">${esc(l.name ?? p?.name)}${moneyIn(l[key], `aria-label="${key === 'cost' ? 'Giá nhập' : 'Giá bán'}" placeholder="Giá nhập"`)}</div>${qtyBox(l.qty)}</div>`; }).join('');
+  const draw = () => box.innerHTML = lines.map((l, i) => { const p = prod(l.pid); return `<div class="row" data-i="${i}"><div class="ph">${photo(p || {})}</div><div class="nm"><b>${esc(l.name ?? p?.name)}</b><label class="pf">${moneyIn(l[key], `aria-label="${key === 'cost' ? 'Giá nhập' : 'Giá bán'}" placeholder="Giá nhập"`)}</label></div>${qtyBox(l.qty)}</div>`; }).join('');
   draw();
   box.onclick = e => {
     const b = e.target.closest('[data-a]'); if (!b) return;
@@ -373,17 +399,20 @@ function openSale() {
   const editing = sale.edit && invoices.find(v => v.id === sale.edit); if (!editing) sale.edit = '';
   const m = sheet({
     title: editing ? 'Sửa ' + editing.code : 'Đơn mới', onclose: refreshList,
-    body: `<div class="lines"></div>
-      <div class="two"><label class="f">Tên khách<input id="sCus" list="cusList" autocomplete="off" placeholder="Không bắt buộc" enterkeyhint="done" value="${esc(sale.customer)}"></label><label class="f">Số điện thoại<input id="sTel" inputmode="tel" autocomplete="off" placeholder="Không bắt buộc" enterkeyhint="done" value="${esc(sale.cphone)}"></label></div>
+    body: `<div class="group lines"></div>
+      <div class="group"><label class="fr"><span>Tên khách</span><input id="sCus" list="cusList" autocomplete="off" placeholder="Không bắt buộc" enterkeyhint="done" value="${esc(sale.customer)}"></label>
+      <label class="fr"><span>Số điện thoại</span><input id="sTel" inputmode="tel" autocomplete="off" placeholder="Không bắt buộc" enterkeyhint="done" value="${esc(sale.cphone)}"></label></div>
       <datalist id="cusList">${[...new Set(invoices.map(v => v.customer).filter(Boolean))].map(c => `<option value="${esc(c)}">`).join('')}</datalist>
-      <div class="two"><label class="f">Giảm giá (đ)${moneyIn(sale.discount || '', 'id="sDis" placeholder="0"')}</label><label class="f">Phí giao hàng (đ)${moneyIn(sale.ship || '', 'id="sShip" placeholder="0"')}</label></div>
-      <button class="sw" id="sPaid" role="switch" aria-checked="${!!sale.paid}">Khách đã trả tiền</button>
+      <div class="group"><label class="fr in"><span>Giảm giá</span>${moneyIn(sale.discount || '', 'id="sDis" placeholder="0"')}</label>
+      <label class="fr in"><span>Phí giao hàng</span>${moneyIn(sale.ship || '', 'id="sShip" placeholder="0"')}</label>
+      <button class="sw fr in" id="sPaid" role="switch" aria-checked="${!!sale.paid}"><span>Khách đã trả tiền</span><i></i></button></div>
       <div class="sum" id="sSum"></div>`,
-    foot: `<button class="btn bad" id="sClr" style="flex:.6">${editing ? 'Hủy sửa' : 'Bỏ đơn'}</button><button class="btn" id="sOk">${editing ? 'Lưu hóa đơn' : 'Tạo hóa đơn'}</button>`
+    foot: `<div class="tot" id="sTot"></div><button class="btn bad" id="sClr">${editing ? 'Hủy sửa' : 'Bỏ đơn'}</button><button class="btn" id="sOk">${editing ? 'Lưu hóa đơn' : 'Tạo hóa đơn'}</button>`
   });
   const calc = () => {
     const s = saleSum(), n = sale.lines.reduce((a, l) => a + l.qty, 0);
-    m.q('#sSum').innerHTML = (sale.discount || sale.ship ? `<div><span>Tiền hàng</span><span>${fmt(s.goods)} đ</span></div>` : '') + (sale.discount ? `<div><span>Giảm giá</span><span>−${fmt(sale.discount)} đ</span></div>` : '') + (sale.ship ? `<div><span>Phí giao hàng</span><span>${fmt(sale.ship)} đ</span></div>` : '') + `<div class="tt"><span>${n} sản phẩm</span><span>${fmt(s.total)} đ</span></div>`;
+    m.q('#sSum').innerHTML = (sale.discount || sale.ship ? `<div><span>Tiền hàng</span><span>${vnd(s.goods)}</span></div>` : '') + (sale.discount ? `<div><span>Giảm giá</span><span>−${vnd(sale.discount)}</span></div>` : '') + (sale.ship ? `<div><span>Phí giao hàng</span><span>${vnd(sale.ship)}</span></div>` : '');
+    m.q('#sTot').innerHTML = `<span>${n} sản phẩm</span><b>${vnd(s.total)}</b>`;
     m.q('#sOk').disabled = !n; saveDraft();
   };
   lineEditor(m, sale.lines, 'price', () => { if (!sale.lines.length && !sale.edit) return m.close(); calc(); });
@@ -406,7 +435,7 @@ function openSale() {
     const btn = e.currentTarget; btn.disabled = true;
     const goods = saleSum().goods;
     if (sale.discount > goods) { toast('Giảm giá đang lớn hơn tiền hàng'); btn.disabled = false; return; }
-    try { const inv = await saveInvoice(editing); m.close(); setTab('bills'); openInvoice(inv); } catch (err) { btn.disabled = false; fail(err); }
+    try { const inv = await saveInvoice(editing); m.close(); setTab('bills', true); openInvoice(inv); } catch (err) { btn.disabled = false; fail(err); }
   };
 }
 
@@ -433,10 +462,10 @@ async function saveInvoice(old) {
 function openStockIn() {
   const m = sheet({
     title: 'Nhập hàng', onclose: refreshList,
-    body: `<div class="lines"></div><div class="sum" id="iSum"></div><p class="hint">Số lượng được cộng thêm vào kho. Giá nhập mới thay cho giá nhập cũ.</p>`,
-    foot: `<button class="btn bad" id="iClr" style="flex:.6">Bỏ hết</button><button class="btn" id="iOk">Lưu nhập hàng</button>`
+    body: `<div class="group lines"></div><p>Số lượng được cộng thêm vào kho. Giá nhập mới thay cho giá nhập cũ.</p>`,
+    foot: `<div class="tot" id="iTot"></div><button class="btn bad" id="iClr">Bỏ hết</button><button class="btn" id="iOk">Lưu nhập hàng</button>`
   });
-  const calc = () => { m.q('#iSum').innerHTML = `<div class="tt"><span>${stockIn.reduce((a, l) => a + l.qty, 0)} sản phẩm</span><span>${fmt(stockIn.reduce((a, l) => a + l.qty * (l.cost || 0), 0))} đ</span></div>`; saveDraft(); };
+  const calc = () => { m.q('#iTot').innerHTML = `<span>${stockIn.reduce((a, l) => a + l.qty, 0)} sản phẩm</span><b>${vnd(stockIn.reduce((a, l) => a + l.qty * (l.cost || 0), 0))}</b>`; saveDraft(); };
   lineEditor(m, stockIn, 'cost', () => { if (!stockIn.length) return m.close(); calc(); }); calc();
   m.q('#iClr').onclick = () => { stockIn = []; saveDraft(); m.close(); };
   m.q('#iOk').onclick = async e => {
@@ -450,17 +479,21 @@ function openStockIn() {
 /* ---------- 6. Hóa đơn ---------- */
 let billFilter = 'all';
 const payPill = v => v.paid === true ? '<span class="pill">Đã trả</span>' : v.paid === false ? '<span class="pill due">Chưa trả</span>' : ''; // hóa đơn cũ chưa ghi thì để trống
+const DAYS = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+const dayBox = d => { const t = new Date(d); return `<span class="day"><b>${t.getDate()}</b><small>${DAYS[t.getDay()]}</small></span>`; };
+const monthName = k => `Tháng ${+k.slice(5)}, ${k.slice(0, 4)}`;
+const billRow = v => `<button class="li" data-id="${esc(v.id)}">${dayBox(v.date)}<span class="nm"><b>${esc(v.customer || v.code)}</b><small>${v.customer ? esc(v.code) + ' · ' : ''}${v.items.length} mặt hàng</small></span><span class="r"><b>${vnd(v.total)}</b>${payPill(v)}</span></button>`;
 function vBills() {
   const due = invoices.filter(v => v.paid === false); if (!due.length) billFilter = 'all';
-  const list = billFilter === 'due' ? due : invoices;
-  $('#view').innerHTML = (due.length ? `<div class="seg" role="group" aria-label="Lọc hóa đơn"><button data-f="all" class="${billFilter === 'all' ? 'on' : ''}">Tất cả (${invoices.length})</button><button data-f="due" class="${billFilter === 'due' ? 'on' : ''}">Chưa trả (${due.length})</button></div>` : '') +
-    `<div class="panel">${list.map(v => `<button class="li" data-id="${esc(v.id)}"><span class="nm"><b>${esc(v.customer || v.code)}</b><small>${v.customer ? esc(v.code) + ' · ' : ''}${fday(v.date)} · ${v.items.length} mặt hàng</small></span><span class="r"><b>${fmt(v.total)} đ</b>${payPill(v)}</span></button>`).join('') || '<div class="empty"><b>Chưa có hóa đơn</b>Vào Sản phẩm, bấm dấu cộng ở món khách mua rồi bấm Tạo hóa đơn.</div>'}</div>`;
+  const list = billFilter === 'due' ? due : invoices, months = new Map(), on = k => k === billFilter ? ' class="on"' : '';
+  list.forEach(v => { const k = monthKey(v.date); months.has(k) ? months.get(k).push(v) : months.set(k, [v]); });
+  $('#view').innerHTML = (due.length ? `<div class="seg" role="group" aria-label="Lọc hóa đơn" style="--n:2;--i:${billFilter === 'due' ? 1 : 0}"><span class="th"></span><button data-f="all"${on('all')}>Tất cả</button><button data-f="due"${on('due')}>Chưa trả · ${due.length}</button></div>` : '') +
+    ([...months].map(([k, vs]) => `<h2 class="mh"><span>${monthName(k)}</span><span>${vnd(vs.reduce((s, v) => s + v.total, 0))}</span></h2><div class="panel">${vs.map(billRow).join('')}</div>`).join('') || `<div class="panel empty">${ic('bill')}<b>Chưa có hóa đơn</b>Vào Sản phẩm, bấm dấu cộng ở món khách mua rồi bấm Tạo hóa đơn.</div>`);
   $('#view').onclick = e => {
     const f = e.target.closest('[data-f]'); if (f) { billFilter = f.dataset.f; return vBills(); }
     const r = e.target.closest('.li'); if (r) openInvoice(invoices.find(x => x.id === r.dataset.id));
   };
 }
-
 // Chia hóa đơn thành các trang A5 giống mẫu: trang 1 có tiêu đề, trang cuối có tổng tiền + QR
 // Mỗi dòng sản phẩm có chiều cao CỐ ĐỊNH (tên 1 dòng = 46px, tên 2 dòng = 64px) nên chia trang chính xác
 function pagesHTML(inv) {
@@ -499,11 +532,23 @@ function pagesHTML(inv) {
 async function shoot(inv) {
   await loadScript('lib/html2canvas.min.js', 'html2canvas');
   const box = document.createElement('div');
-  box.style.cssText = 'position:fixed;left:-10000px;top:0'; box.innerHTML = pagesHTML(inv).join('');
+  box.style.cssText = 'position:absolute;left:-10000px;top:0'; box.innerHTML = pagesHTML(inv).join('');
+  // Chép sẵn kiểu chữ và mã QR vào khung chụp, để lúc mất mạng ảnh hóa đơn vẫn đúng mẫu và đủ mã QR
+  const qr = await toDataURL(settings.qr || 'qr.png').catch(() => ''); if (qr) box.querySelectorAll('.qr img').forEach(i => { i.src = qr; });
+  const css = document.createElement('style'); css.textContent = [...document.styleSheets].flatMap(s => [...s.cssRules]).map(r => r.cssText).join('\n'); box.prepend(css);
   document.body.appendChild(box);
   try {
-    const out = [], skip = new Set(document.querySelectorAll('#main,.top,#tabs,#selbar,#modalRoot,.sky,#toast'));
-    for (const pg of box.querySelectorAll('.ipage')) out.push(await html2canvas(pg, { scale: 2.5, backgroundColor: '#fff', logging: false, ignoreElements: el => skip.has(el) }));
+    const out = [], skip = new Set(document.querySelectorAll('link[rel=stylesheet],#main,#dock,#modalRoot,#toast,.amb,.cap,.band'));
+    await Promise.all([...box.querySelectorAll('img')].map(i => i.decode().catch(() => {})));
+    for (const pg of box.querySelectorAll('.ipage')) {
+      const c = await html2canvas(pg, { scale: 2.5, backgroundColor: '#fff', scrollX: 0, scrollY: 0, logging: false, ignoreElements: el => skip.has(el) }), im = pg.querySelector('.qr img');
+      if (im && im.naturalWidth) { // tự vẽ lại mã QR, vì html2canvas đôi lúc bỏ sót ảnh ở lần chụp đầu
+        const a = im.getBoundingClientRect(), b = pg.getBoundingClientRect(), g = c.getContext('2d'), k = Math.min(a.width / im.naturalWidth, a.height / im.naturalHeight), w = im.naturalWidth * k, h = im.naturalHeight * k;
+        g.setTransform(2.5, 0, 0, 2.5, 0, 0); g.fillStyle = '#fff'; g.fillRect(a.left - b.left, a.top - b.top, a.width, a.height);
+        g.drawImage(im, a.left - b.left + (a.width - w) / 2, a.top - b.top + (a.height - h) / 2, w, h); // không kéo méo khi ảnh QR không vuông
+      }
+      out.push(c);
+    }
     return out;
   } finally { box.remove(); }
 }
@@ -513,8 +558,8 @@ const fileName = (inv, ext) => (inv.code + (inv.customer ? '-' + norm(inv.custom
 function openInvoice(inv) {
   const m = sheet({
     title: `${inv.code} · ${fmt(inv.total)} đ`,
-    body: `<button class="sw" id="vPaid" role="switch" style="margin:0 0 12px">Khách đã trả tiền</button><div id="pv"></div>`,
-    foot: `<button class="btn full" id="vSend" style="margin:0;flex:none">${ic('share')}${isMobile ? 'Gửi ảnh hóa đơn' : 'Tải ảnh hóa đơn'}</button>
+    body: `<div class="group"><button class="sw fr in" id="vPaid" role="switch"><span>Khách đã trả tiền</span><i></i></button></div><div id="pv"></div>`,
+    foot: `<button class="btn full" id="vSend">${ic('share')}${isMobile ? 'Gửi ảnh hóa đơn' : 'Tải ảnh hóa đơn'}</button>
       <div class="acts"><button data-x="pdf">${ic('file')}PDF</button><button data-x="xls">${ic('table')}Excel</button><button data-x="edit">${ic('pen')}Sửa</button><button data-x="copy">${ic('copy')}Làm lại</button><button data-x="del" class="bad">${ic('trash')}Xóa</button></div>`
   });
   const pv = m.q('#pv'), s = Math.min(1, (pv.clientWidth || 340) / 420), paid = m.q('#vPaid');
@@ -545,7 +590,7 @@ function openInvoice(inv) {
         if (again && p) return saleLine(p, it.qty);
         const l = { pid: p?.id, name: it.name, price: it.price, qty: it.qty }; if (isNum(it.cost)) l.cost = it.cost; return l;
       });
-      saveDraft(); m.close(); mode = 'sell'; setTab('products'); openSale();
+      saveDraft(); m.close(); mode = 'sell'; setTab('products', true); openSale();
     }
     if (x === 'del') {
       if (!await ask('Xóa hóa đơn?', `${inv.code}${inv.customer ? ' của ' + inv.customer : ''} sẽ bị xóa hẳn.${inv.items.some(i => i.took) ? ' Hàng được cộng lại vào kho.' : ''}`, 'Xóa', true)) return;
@@ -636,20 +681,21 @@ function invStat(v) {
 }
 function vStats() {
   const months = [...new Set(invoices.map(v => monthKey(v.date)))]; if (!months.includes(statMonth)) statMonth = 'all';
-  if (!invoices.length) { $('#view').innerHTML = '<div class="panel empty"><b>Chưa có số liệu</b>Tạo hóa đơn đầu tiên là có doanh thu và lãi ở đây.</div>'; return; }
+  if (!invoices.length) { $('#view').innerHTML = `<div class="panel empty">${ic('chart')}<b>Chưa có số liệu</b>Tạo hóa đơn đầu tiên là có doanh thu và lãi ở đây.</div>`; return; }
   const list = invoices.filter(v => statMonth === 'all' || monthKey(v.date) === statMonth);
   let rev = 0, prof = 0, qty = 0, unk = 0, due = 0;
   list.forEach(v => { const s = invStat(v); rev += s.rev; if (!s.none) prof += s.profit; qty += s.qty; unk += s.unknown; if (v.paid === false) due += v.total; });
   $('#view').innerHTML = `
-    <div class="panel pad"><select id="sm" aria-label="Khoảng thời gian" style="margin-bottom:16px"><option value="all">Tất cả thời gian</option>${months.map(k => `<option value="${k}"${k === statMonth ? ' selected' : ''}>Tháng ${k.slice(5)}/${k.slice(0, 4)}</option>`).join('')}</select>
-      <div class="nums"><div class="big"><small>Tiền lãi</small><b class="${prof < 0 ? 'neg' : 'pos'}">${fmt(prof)} đ</b></div>
-      <div><small>Doanh thu</small><b>${fmt(rev)} đ</b></div><div><small>Khách chưa trả</small><b>${fmt(due)} đ</b></div>
-      <div><small>Hóa đơn</small><b>${list.length}</b></div><div><small>Sản phẩm đã bán</small><b>${fmt(qty)}</b></div></div>
-      ${unk ? `<p class="hint">Có ${unk} dòng hàng chưa ghi giá nhập nên chưa tính vào tiền lãi.</p>` : ''}</div>
+    <label class="pick"><select id="sm" aria-label="Khoảng thời gian"><option value="all">Tất cả thời gian</option>${months.map(k => `<option value="${k}"${k === statMonth ? ' selected' : ''}>${monthName(k)}</option>`).join('')}</select>${ic('chev')}</label>
+    <div class="panel pad"><div class="hero"><small>Tiền lãi</small><b${prof < 0 ? ' class="neg"' : ''}>${vnd(prof)}</b></div>
+      <div class="nums"><div><small>Doanh thu</small><b>${vnd(rev)}</b></div><div><small>Khách chưa trả</small><b>${vnd(due)}</b></div>
+      <div><small>Hóa đơn</small><b>${list.length}</b></div><div><small>Sản phẩm đã bán</small><b>${fmt(qty)}</b></div></div></div>
+    ${unk ? `<p class="note">Có ${unk} dòng hàng chưa ghi giá nhập nên chưa tính vào tiền lãi.</p>` : ''}
+    <h2 class="mh"><span>Lãi từng hóa đơn</span></h2>
     <div class="panel">${list.map(v => {
       const s = invStat(v);
-      return `<details><summary class="li"><span class="nm"><b>${esc(v.customer || v.code)}</b><small>${v.customer ? esc(v.code) + ' · ' : ''}${fday(v.date)} · ${s.qty} sản phẩm</small></span><span class="r"><b class="${s.profit < 0 ? 'neg' : 'pos'}">${s.none ? '—' : `Lãi ${fmt(s.profit)} đ`}</b><small>Doanh thu ${fmt(s.rev)} đ</small></span></summary>
-        <div class="sub">${v.items.map(it => { const k = isNum(it.cost); return `<div><span>${esc(it.name)}<small>Nhập ${k ? fmt(it.cost) : '?'} · Bán ${fmt(it.price)} · SL ${it.qty}</small></span><b>${k ? fmt((it.price - it.cost) * it.qty) + ' đ' : '—'}</b></div>`; }).join('')}${v.discount ? `<div><span>Giảm giá</span><b>−${fmt(v.discount)} đ</b></div>` : ''}</div></details>`;
+      return `<details><summary class="li">${dayBox(v.date)}<span class="nm"><b>${esc(v.customer || v.code)}</b><small>${statMonth === 'all' ? `Tháng ${new Date(v.date).getMonth() + 1} · ` : ''}${s.qty} sản phẩm</small></span><span class="r"><b class="${s.none ? '' : s.profit < 0 ? 'neg' : 'pos'}">${s.none ? '—' : vnd(s.profit)}</b><small>Thu ${fmt(s.rev)}</small></span></summary>
+        <div class="sub">${v.items.map(it => { const k = isNum(it.cost); return `<div><span>${esc(it.name)}<small>Nhập ${k ? fmt(it.cost) : '?'} · Bán ${fmt(it.price)} · SL ${it.qty}</small></span><b>${k ? vnd((it.price - it.cost) * it.qty) : '—'}</b></div>`; }).join('')}${v.discount ? `<div><span>Giảm giá</span><b>−${vnd(v.discount)}</b></div>` : ''}</div></details>`;
     }).join('')}</div>`;
   $('#sm').onchange = e => { statMonth = e.target.value; vStats(); };
 }
@@ -659,17 +705,22 @@ let installEvt;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; if (tab === 'settings') vSettings(); });
 function vSettings() {
   const F = [['shopName', 'Tên cửa hàng'], ['phone', 'Số điện thoại', 'tel']], B = [['bankHolder', 'Chủ tài khoản'], ['bankAcc', 'Số tài khoản', 'numeric'], ['bankName', 'Ngân hàng, chi nhánh']];
-  const field = ([k, t, im]) => `<label class="f">${t}<input data-set="${k}" autocomplete="off" enterkeyhint="done" ${im ? `inputmode="${im}"` : ''} value="${esc(settings[k])}"></label>`;
+  const field = ([k, t, im]) => `<label class="fr"><span>${t}</span><input data-set="${k}" autocomplete="off" enterkeyhint="done" ${im ? `inputmode="${im}"` : ''} value="${esc(settings[k])}"></label>`;
+  const act = (id, i, t, sub) => `<button class="act" id="${id}"><span class="tile">${ic(i)}</span><span class="nm"><b>${t}</b><small id="${id}R">${sub}</small></span>${ic('chev')}</button>`;
   $('#view').innerHTML = `
-    ${isStandalone ? '' : `<div class="panel pad"><h2>Cài app vào điện thoại</h2>${installEvt ? `<button class="btn full" id="inst">${ic('down')}Cài app</button>` : `<p class="hint" style="margin:0">${isIOS ? 'Mở trang này bằng <b>Safari</b>, bấm nút <b>Chia sẻ</b>, chọn <b>Thêm vào MH chính</b>.' : 'Mở trang này bằng <b>Chrome</b>, bấm dấu <b>ba chấm</b> ở góc trên, chọn <b>Thêm vào màn hình chính</b> hoặc <b>Cài đặt ứng dụng</b>.'}</p>`}</div>`}
-    <div class="panel pad"><h2>Sao lưu</h2><p class="hint" style="margin:0">Sản phẩm, ảnh và hóa đơn chỉ nằm trên máy này. ${lastBackup ? `Lần sao lưu gần nhất: <b>${fday(lastBackup)}</b>.` : '<b>Bạn chưa sao lưu lần nào ở bản này.</b>'}</p>
-      <button class="btn full" id="bk">${ic('down')}Sao lưu ngay</button><button class="btn alt full" id="rs">${ic('up')}Khôi phục từ file</button></div>
-    <div class="panel pad"><h2>Cửa hàng</h2>${F.map(field).join('')}</div>
-    <div class="panel pad"><h2>Nhận chuyển khoản</h2>${B.map(field).join('')}
-      <div class="qrset"><img class="qrprev" src="${esc(settings.qr || 'qr.png')}" alt="Mã QR nhận tiền"><div><button class="btn alt" id="qrPick">Đổi ảnh QR</button>${settings.qr ? '<button class="btn bad" id="qrDel">Dùng QR gốc</button>' : ''}</div></div></div>
-    <div class="panel pad"><h2>Phiên bản ${APP_VERSION}</h2><p class="hint" style="margin:0" id="chkR">Cập nhật ${APP_BUILD}. App tự lên bản mới khi có mạng.</p><button class="btn alt full" id="chk">${ic('sync')}Kiểm tra bản mới</button></div>`;
+    ${isStandalone ? '' : `<div class="panel">${installEvt ? act('inst', 'down', 'Cài app vào điện thoại', 'Mở nhanh, dùng được khi mất mạng') : `<div class="pad"><b>Cài app vào điện thoại</b><p>${isIOS ? 'Mở trang này bằng <b>Safari</b>, bấm nút <b>Chia sẻ</b>, chọn <b>Thêm vào MH chính</b>.' : 'Mở trang này bằng <b>Chrome</b>, bấm dấu <b>ba chấm</b> ở góc trên, chọn <b>Thêm vào màn hình chính</b> hoặc <b>Cài đặt ứng dụng</b>.'}</p></div>`}</div>`}
+    <h2 class="mh"><span>Dữ liệu</span></h2>
+    <div class="panel">${act('bk', 'down', 'Sao lưu ngay', lastBackup ? 'Lần gần nhất ' + fday(lastBackup) : 'Chưa sao lưu lần nào ở bản này')}${act('rs', 'up', 'Khôi phục từ file', 'Lấy lại dữ liệu đã sao lưu')}</div>
+    <p class="note">Sản phẩm, ảnh và hóa đơn chỉ nằm trên máy này.</p>
+    <h2 class="mh"><span>Cửa hàng</span></h2>
+    <div class="panel">${F.map(field).join('')}</div>
+    <h2 class="mh"><span>Nhận chuyển khoản</span></h2>
+    <div class="panel">${B.map(field).join('')}
+      <div class="qrset"><img src="${esc(settings.qr || 'qr.png')}" alt="Mã QR nhận tiền"><div><button class="btn alt sm" id="qrPick">Đổi ảnh QR</button>${settings.qr ? '<button class="btn bad sm" id="qrDel">Dùng QR gốc</button>' : ''}</div></div></div>
+    <h2 class="mh"><span>Ứng dụng</span></h2>
+    <div class="panel">${act('chk', 'sync', 'Phiên bản ' + APP_VERSION, 'Chạm để kiểm tra bản mới')}</div>`;
   $('#view').querySelectorAll('[data-set]').forEach(i => i.onchange = async () => {
-    const k = i.dataset.set; settings[k] = i.value.trim() || (k === 'shopName' ? DEFAULTS.shopName : ''); i.value = settings[k];
+    const k = i.dataset.set; settings[k] = i.value.trim() || (k === 'shopName' ? DEFAULTS.shopName : ''); i.value = settings[k]; $('#shop').textContent = settings.shopName;
     try { await saveSettings(); toast('Đã lưu'); } catch (e) { fail(e); }
   });
   $('#qrPick').onclick = async () => { const f = await pickFile('image/*'); if (!f) return; try { [settings.qr] = await drawImg(f, [600], 'image/png'); await saveSettings(); vSettings(); toast('Đã đổi mã QR'); } catch (e) { fail(e); } };
@@ -709,16 +760,20 @@ async function checkUpdate() {
 
 /* ---------- 9. Khởi động ---------- */
 (async () => {
-  $('#tabs').innerHTML = TABS.map(([k, i, t]) => `<button data-t="${k}">${ic(i)}${t}</button>`).join('');
+  // App cài từ bản v8 trở về trước: chữ giờ, pin của iPhone luôn màu trắng nên cần dải sẫm ở mép trên
+  document.documentElement.classList.toggle('old', isIOS && navigator.standalone === true && !/[?&]v=/.test(location.search));
+  if (isIOS && !isStandalone && !location.search) history.replaceState(null, '', '?v=' + APP_VERSION.slice(1)); // thêm vào MH chính từ đây thì icon mang dấu bản mới
+  $('#tabs').innerHTML = '<span class="lens"></span>' + TABS.map(([k, i, t]) => `<button data-t="${k}">${ic(i)}${t}</button>`).join('');
   $('#tabs').onclick = e => { const b = e.target.closest('[data-t]'); if (b) setTab(b.dataset.t); };
   $('#topAct').innerHTML = ic('plus') + 'Thêm'; $('#topAct').onclick = () => editProduct();
   $('#selbar').onclick = () => mode === 'in' ? openStockIn() : openSale();
+  addEventListener('scroll', cap, { passive: true });
 
   // Có bản mới: tự mở lại app, trừ khi đang mở cửa sổ hoặc đang gõ (khi đó đợi đóng cửa sổ)
   const sw = navigator.serviceWorker;
   if (sw) {
     let had = !!sw.controller; // lần cài đầu tiên thì chưa cần mở lại
-    sw.addEventListener('controllerchange', () => { if (!had) { had = true; return; } flushPrices(); if (sheets.length || document.activeElement?.matches('input')) reloadLater = true; else location.reload(); });
+    sw.addEventListener('controllerchange', () => { if (!had) { had = true; return; } flushPrices(); if (sheets.length || document.activeElement?.matches('input,textarea')) reloadLater = true; else location.reload(); });
     sw.register('sw.js').then(reg => { let last = Date.now(); document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - last > 36e5) { last = Date.now(); reg.update().catch(() => {}); } }); }, () => {});
   }
   document.addEventListener('visibilitychange', () => { if (document.hidden) flushPrices(); });
@@ -728,8 +783,10 @@ async function checkUpdate() {
   let full = innerHeight;
   const fit = () => {
     full = Math.max(full, innerHeight);
-    const open = full - vv.height > 140 && !!document.activeElement?.matches('input'); document.body.classList.toggle('typing', open);
+    const open = full - vv.height > 140 && !!document.activeElement?.matches('input,textarea'); document.body.classList.toggle('typing', open);
     const r = $('#modalRoot').style; r.position = 'fixed'; r.inset = '0 0 auto'; r.height = open ? vv.height + 'px' : ''; r.top = open ? vv.offsetTop + 'px' : ''; r.zIndex = 50; r.transform = open ? 'translateZ(0)' : '';
+    const f = open && document.activeElement, sb = f && f.closest('.sb'); // ô đang gõ luôn nằm trong phần nhìn thấy
+    if (sb) { const a = f.getBoundingClientRect(), b = sb.getBoundingClientRect(); if (a.bottom > b.bottom - 14) sb.scrollTop += a.bottom - b.bottom + 14; else if (a.top < b.top + 34) sb.scrollTop -= b.top + 34 - a.top; }
   };
   if (vv && isMobile) { vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); addEventListener('orientationchange', () => { full = 0; }); }
 
