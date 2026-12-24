@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = 'v9'; // <<< MỖI LẦN SỬA CODE: đổi số ở 3 chỗ: đây, CACHE trong sw.js, ?v= trong index.html
+const APP_VERSION = 'v10'; // <<< MỖI LẦN SỬA CODE: đổi số ở 3 chỗ: đây, CACHE trong sw.js, ?v= trong index.html
 /* =====================================================
    Mẹ Chivas - Quản lý sản phẩm & hóa đơn (PWA, chạy offline)
    1) Tiện ích   2) Cơ sở dữ liệu   3) Cửa sổ, chia sẻ file   4) Sản phẩm
@@ -701,6 +701,12 @@ function vStats() {
 }
 
 /* ---------- 8. Cài đặt, sao lưu ---------- */
+// Giao diện nhớ trong localStorage của từng máy (hàm paint ở đầu index.html), không đụng tới dữ liệu và file sao lưu
+const THEMES = [['sua', 'Trắng sữa'], ['trang', 'Sáng trắng'], ['toi', 'Tối']];
+function setTheme(k) {
+  paint(k); try { localStorage.setItem('mechivas-theme', k); } catch (e) { }
+  document.querySelectorAll('[data-th]').forEach(b => b.setAttribute('aria-checked', b.dataset.th === k));
+}
 let installEvt;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; if (tab === 'settings') vSettings(); });
 function vSettings() {
@@ -709,6 +715,8 @@ function vSettings() {
   const act = (id, i, t, sub) => `<button class="act" id="${id}"><span class="tile">${ic(i)}</span><span class="nm"><b>${t}</b><small id="${id}R">${sub}</small></span>${ic('chev')}</button>`;
   $('#view').innerHTML = `
     ${isStandalone ? '' : `<div class="panel">${installEvt ? act('inst', 'down', 'Cài app vào điện thoại', 'Mở nhanh, dùng được khi mất mạng') : `<div class="pad"><b>Cài app vào điện thoại</b><p>${isIOS ? 'Mở trang này bằng <b>Safari</b>, bấm nút <b>Chia sẻ</b>, chọn <b>Thêm vào MH chính</b>.' : 'Mở trang này bằng <b>Chrome</b>, bấm dấu <b>ba chấm</b> ở góc trên, chọn <b>Thêm vào màn hình chính</b> hoặc <b>Cài đặt ứng dụng</b>.'}</p></div>`}</div>`}
+    <h2 class="mh"><span>Giao diện</span></h2>
+    <div class="panel tms" role="radiogroup" aria-label="Giao diện">${THEMES.map(([k, t]) => `<button class="tm" role="radio" data-th="${k}" aria-checked="${k === document.documentElement.dataset.theme}"><span class="mini" data-theme="${k}"><i></i><i></i><i></i></span><b>${ic('check')}${t}</b></button>`).join('')}</div>
     <h2 class="mh"><span>Dữ liệu</span></h2>
     <div class="panel">${act('bk', 'down', 'Sao lưu ngay', lastBackup ? 'Lần gần nhất ' + fday(lastBackup) : 'Chưa sao lưu lần nào ở bản này')}${act('rs', 'up', 'Khôi phục từ file', 'Lấy lại dữ liệu đã sao lưu')}</div>
     <p class="note">Sản phẩm, ảnh và hóa đơn chỉ nằm trên máy này.</p>
@@ -723,6 +731,7 @@ function vSettings() {
     const k = i.dataset.set; settings[k] = i.value.trim() || (k === 'shopName' ? DEFAULTS.shopName : ''); i.value = settings[k]; $('#shop').textContent = settings.shopName;
     try { await saveSettings(); toast('Đã lưu'); } catch (e) { fail(e); }
   });
+  $('.tms').onclick = e => { const b = e.target.closest('[data-th]'); if (b) setTheme(b.dataset.th); };
   $('#qrPick').onclick = async () => { const f = await pickFile('image/*'); if (!f) return; try { [settings.qr] = await drawImg(f, [600], 'image/png'); await saveSettings(); vSettings(); toast('Đã đổi mã QR'); } catch (e) { fail(e); } };
   if (settings.qr) $('#qrDel').onclick = async () => { settings.qr = ''; await saveSettings(); vSettings(); };
   if ($('#inst')) $('#inst').onclick = async () => { installEvt.prompt(); await installEvt.userChoice; installEvt = null; vSettings(); };

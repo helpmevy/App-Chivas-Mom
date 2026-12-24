@@ -11,11 +11,21 @@
 <!-- default: nền sáng, chữ giờ và pin màu đen, trang phủ kín tới mép dưới iPhone. Đừng đổi lại black-translucent (sẽ hở một dải ở mép dưới) -->
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <!-- sửa code thì đổi luôn số ?v= ở đây cho khớp APP_VERSION. Đổi icon thì đặt TÊN FILE MỚI, iPhone nhớ icon theo tên file -->
-<link rel="manifest" href="manifest.json?v=9">
+<link rel="manifest" href="manifest.json?v=10">
 <link rel="icon" href="icons/hoadon-192.png">
 <link rel="apple-touch-icon" href="icons/hoadon-180.png">
 <title>Mẹ Chivas - Hóa đơn</title>
-<link rel="stylesheet" href="style.css?v=9">
+<script>
+// Giao diện đã chọn: nhớ riêng trên từng máy, không nằm trong dữ liệu. Đặt màu ngay đầu trang để mở app không bị chớp.
+// Đổi cả màu nền gốc lẫn theme-color, vì iPhone tô vùng đồng hồ, pin ở mép trên theo hai màu này
+function paint(t) {
+  var c = { trang: '#ffffff', toi: '#151210' }[t], d = document.documentElement;
+  d.dataset.theme = c ? t : 'sua'; d.style.backgroundColor = c || '#f6f3ee';
+  document.querySelector('meta[name=theme-color]').content = c || '#f6f3ee';
+}
+try { paint(localStorage.getItem('mechivas-theme')); } catch (e) { paint(); }
+</script>
+<link rel="stylesheet" href="style.css?v=10">
 </head>
 <body>
 <div class="amb" aria-hidden="true"></div>
@@ -28,7 +38,7 @@
 <div id="modalRoot"></div>
 <div id="toast" role="status" aria-live="polite"></div>
 <div class="band" aria-hidden="true"></div>
-<script src="data.js?v=9"></script>
-<script src="app.js?v=9"></script>
+<script src="data.js?v=10"></script>
+<script src="app.js?v=10"></script>
 </body>
 </html>

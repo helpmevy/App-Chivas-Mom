@@ -2,7 +2,7 @@
    MỖI LẦN SỬA CODE: đổi số ở 3 chỗ: CACHE ở đây, APP_VERSION trong app.js, ?v= trong index.html.
    Máy thấy số mới sẽ tải trọn bộ file mới rồi tự mở lại app. Không đụng tới dữ liệu đã lưu. */
 const PREFIX = 'mechivas-';
-const CACHE = PREFIX + 'v9';
+const CACHE = PREFIX + 'v10';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'data.js', 'manifest.json', 'qr.png',
   'lib/html2canvas.min.js', 'lib/jspdf.umd.min.js', 'lib/exceljs.min.js',
   'icons/hoadon-180.png', 'icons/hoadon-192.png', 'icons/hoadon-512.png'];
