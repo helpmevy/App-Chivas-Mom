@@ -1,0 +1,11 @@
+# Chỉ đưa lên những file app cần, file khác trong thư mục đều bỏ qua
+/*
+!/index.html
+!/style.css
+!/app.js
+!/data.js
+!/sw.js
+!/manifest.json
+!/qr.png
+!/icons
+!/lib

@@ -1,0 +1,8 @@
+{
+  // Đưa lên Cloudflare: chạy "wrangler deploy" trong thư mục này. ĐỪNG đổi name: đổi link là mất ảnh và hóa đơn trên điện thoại
+  "name": "me-chivas",
+  "compatibility_date": "2026-05-01",
+  "assets": { "directory": "." },
+  "workers_dev": true,
+  "preview_urls": false
+}
