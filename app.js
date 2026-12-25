@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = 'v16'; // <<< MỖI LẦN SỬA CODE: đổi số ở 3 chỗ: đây, CACHE trong sw.js, ?v= trong index.html
+const APP_VERSION = 'v18'; // <<< MỖI LẦN SỬA CODE: đổi số ở 3 chỗ: đây, CACHE trong sw.js, ?v= trong index.html
 /* =====================================================
    Mẹ Chivas - Quản lý sản phẩm & hóa đơn (PWA, chạy offline)
    1) Tiện ích   2) Cơ sở dữ liệu   3) Cửa sổ, chia sẻ file   4) Sản phẩm
@@ -847,11 +847,13 @@ async function checkUpdate() {
   if (sw) {
     let had = !!sw.controller; // lần cài đầu tiên thì chưa cần mở lại
     sw.addEventListener('controllerchange', () => { if (!had) { had = true; return; } flushPrices(); if (sheets.length || document.activeElement?.matches('input,textarea')) reloadLater = true; else location.reload(); });
-    sw.register('sw.js').then(reg => { // tìm bản mới mỗi lần mở app, và mỗi lần quay lại app (cách nhau ít nhất 1 phút)
-      let last = Date.now(); const look = () => reg.update().catch(() => {}); if (sw.controller) look();
+    sw.register('sw.js').then(reg => { // tìm bản mới lúc mở app, lúc quay lại app, và mỗi phút khi app đang mở
+      let last = 0; const look = () => { if (document.hidden) return; last = Date.now(); reg.update().catch(() => {}); };
+      if (sw.controller) look();
+      setTimeout(look, 2e4); setInterval(look, 6e4); addEventListener('online', look); // vừa đưa bản mới lên, máy chủ có lúc còn trả bản cũ nên phải tìm lại
       document.addEventListener('visibilitychange', () => {
         if (document.hidden) return; if (reloadLater && !sheets.length) return location.reload();
-        if (Date.now() - last > 6e4) { last = Date.now(); look(); }
+        if (Date.now() - last > 1e4) look();
       });
     }, () => {});
   }
