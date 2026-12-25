@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = 'v10'; // <<< MỖI LẦN SỬA CODE: đổi số ở 3 chỗ: đây, CACHE trong sw.js, ?v= trong index.html
+const APP_VERSION = 'v11'; // <<< MỖI LẦN SỬA CODE: đổi số ở 3 chỗ: đây, CACHE trong sw.js, ?v= trong index.html
 /* =====================================================
    Mẹ Chivas - Quản lý sản phẩm & hóa đơn (PWA, chạy offline)
    1) Tiện ích   2) Cơ sở dữ liệu   3) Cửa sổ, chia sẻ file   4) Sản phẩm
@@ -746,6 +746,7 @@ async function backup() {
 }
 async function restore(file) {
   let d; try { d = JSON.parse(await file.text()); } catch { }
+  if (d?.app === 'mechivas-gianhap' && Array.isArray(d.costs)) return importCosts(d.costs);
   const ok = d && Array.isArray(d.products) && Array.isArray(d.invoices) && [...d.products, ...d.invoices].every(x => x && x.id) && d.invoices.every(v => Array.isArray(v.items));
   if (!ok) return tell('Không dùng được file này', 'Đây không phải file sao lưu của Mẹ Chivas. Dữ liệu trên máy vẫn giữ nguyên.');
   const pics = d.products.filter(p => p.img).length;
@@ -755,6 +756,22 @@ async function restore(file) {
     await write((ps, is, ms) => { ps.clear(); is.clear(); d.products.forEach(p => ps.put(p)); d.invoices.forEach(v => is.put(v)); ms.put({ key: 'settings', value: next }); ms.put({ key: 'seeded', value: 1 }); ms.delete('draft'); });
   } catch (e) { return fail(e); }
   settings = next; sale = newSale(); stockIn = []; await loadAll(); render(); toast('Đã khôi phục dữ liệu');
+}
+// File giá nhập [[tên, giá], ...]: chỉ đổi giá nhập của món TRÙNG TÊN, mọi thứ khác giữ nguyên.
+// Kho GitHub này công khai nên đừng để file giá nhập vào đây.
+async function importCosts(costs) {
+  flushPrices();
+  const key = s => String(s ?? '').normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim();
+  const map = new Map(costs.filter(c => Array.isArray(c) && c[0] && c[1] > 0).map(([n, c]) => [key(n), +c]));
+  const list = products.filter(p => map.has(key(p.name))).map(p => ({ ...p, cost: map.get(key(p.name)) }));
+  const has = new Set(products.map(p => key(p.name))), miss = costs.filter(c => !has.has(key(c[0]))).map(c => c[0]);
+  const skip = miss.length ? ` Bỏ qua ${miss.length} món không có trong app: ${miss.join('; ')}.` : '';
+  if (!list.length) return tell('Không có món nào trùng tên', 'Dữ liệu trên máy vẫn giữ nguyên.');
+  if (!await ask('Điền giá nhập?', `Điền giá nhập cho ${list.length} sản phẩm trùng tên. Giá bán, ảnh và hóa đơn giữ nguyên.${skip}`, 'Điền giá')) return;
+  try { await write(s => list.forEach(p => s.put(p))); } catch (e) { return fail(e); }
+  applyProducts(list);
+  if (!sale.edit) sale.lines.forEach(l => { const p = list.find(x => x.id === l.pid); if (p) l.cost = p.cost; });
+  saveDraft(); toast(`Đã điền giá nhập ${list.length} sản phẩm`);
 }
 async function checkUpdate() {
   const r = $('#chkR'); r.textContent = 'Đang kiểm tra…';
