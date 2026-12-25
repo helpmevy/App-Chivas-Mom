@@ -1,9 +1,10 @@
 'use strict';
-const APP_VERSION = 'v18'; // <<< MỖI LẦN SỬA CODE: đổi số ở 3 chỗ: đây, CACHE trong sw.js, ?v= trong index.html
+const APP_VERSION = 'v19'; // <<< MỖI LẦN SỬA CODE: đổi số ở 3 chỗ: đây, CACHE trong sw.js, ?v= trong index.html
 /* =====================================================
    Mẹ Chivas - Quản lý sản phẩm & hóa đơn (PWA, chạy offline)
    1) Tiện ích   2) Cơ sở dữ liệu   3) Cửa sổ, chia sẻ file   4) Sản phẩm
-   5) Bán hàng, nhập hàng   6) Hóa đơn   7) Thống kê   8) Cài đặt, sao lưu   9) Khởi động
+   5) Bán hàng, nhập hàng   6) Hóa đơn   7) Thống kê   8) Cài đặt, sao lưu
+   9) Tự lưu lên mạng   10) Khởi động
 
    QUAN TRỌNG: dữ liệu nằm trong IndexedDB 'mechivas-db' (bản 1) trên từng máy.
    KHÔNG đổi tên, không đổi cấu trúc 3 kho products / invoices / meta, nếu không máy đang dùng sẽ mất dữ liệu.
@@ -43,6 +44,7 @@ const ICONS = {
   file: '<path d="M13.6 3.8H8.2A2.4 2.4 0 0 0 5.8 6.2v11.6a2.4 2.4 0 0 0 2.4 2.4h7.6a2.4 2.4 0 0 0 2.4-2.4V8.4zM13.6 3.8v3a1.6 1.6 0 0 0 1.6 1.6h3M9.2 12.9h5.6M9.2 16.2h3.4"/>',
   table: '<rect x="3.8" y="4.8" width="16.4" height="14.4" rx="3"/><path d="M3.8 9.8h16.4M3.8 14.5h16.4M9.8 9.8v9.4"/>',
   pen: '<path d="m4.7 19.3.9-4L15.8 5.1a2.2 2.2 0 0 1 3.1 3.1L8.7 18.4zM13.9 7l3.1 3.1"/>',
+  cloud: '<path d="M7.6 18.8a4.3 4.3 0 0 1-.6-8.6 5.4 5.4 0 0 1 10.4-1 4.8 4.8 0 0 1-.8 9.6zM12 16v-4.6M9.9 13.3l2.1-2.1 2.1 2.1"/>',
   copy: '<rect x="8.6" y="8.6" width="11.6" height="11.6" rx="2.8"/><path d="M15.4 8.6V6.4A2.6 2.6 0 0 0 12.8 3.8H6.4a2.6 2.6 0 0 0-2.6 2.6v6.4a2.6 2.6 0 0 0 2.6 2.6h2.2"/>',
   sync: '<path d="M19.5 10.4A7.7 7.7 0 0 0 5.8 7.5M4.5 13.6a7.7 7.7 0 0 0 13.7 2.9M5.6 3.9v3.7h3.7M18.4 20.1v-3.7h-3.7"/>'
 };
@@ -93,7 +95,7 @@ const STORES = ['products', 'invoices', 'meta'];
 // Ghi nhiều kho trong MỘT lần: hoặc được hết, hoặc không đổi gì (tránh hỏng dữ liệu nếu máy tắt giữa chừng)
 const write = fn => new Promise((res, rej) => {
   const t = db.transaction(STORES, 'readwrite');
-  t.oncomplete = () => res(); t.onabort = t.onerror = () => rej(t.error || new Error('Không ghi được dữ liệu'));
+  t.oncomplete = () => { res(); touch(); }; t.onabort = t.onerror = () => rej(t.error || new Error('Không ghi được dữ liệu'));
   fn(...STORES.map(s => t.objectStore(s)));
 });
 const read = (s, k) => new Promise((res, rej) => {
@@ -133,7 +135,7 @@ function sheet({ title, body, foot = '', lock = false, alert = false, onclose })
     sheets.splice(sheets.indexOf(el), 1); page.toggle('lock', sheets.length > 0);
     el.classList.add('out'); setTimeout(() => el.remove(), 280);
     onclose?.();
-    if (reloadLater && !sheets.length) location.reload();
+    if (!sheets.length) { if (reloadLater) location.reload(); else if (syncWait) plan(400); }
   };
   // lock: cửa sổ đang nhập liệu thì chạm ra ngoài không bị đóng mất chữ đã gõ
   el.addEventListener('click', e => { if (e.target.closest('[data-close]') || (e.target === el && !lock)) el.close(); });
@@ -254,7 +256,7 @@ async function deliver(files, share = isIOS) {
 /* ---------- 4. Sản phẩm ---------- */
 let tab = 'products', mode = 'sell', q = '';
 const TABS = [['products', 'box', 'Sản phẩm'], ['bills', 'bill', 'Hóa đơn'], ['stats', 'chart', 'Thống kê'], ['settings', 'gear', 'Cài đặt']];
-const backupDue = () => (invoices.length || products.some(p => p.img)) && Date.now() - lastBackup > 60 * 864e5;
+const backupDue = () => !sync?.tk && (invoices.length || products.some(p => p.img)) && Date.now() - lastBackup > 60 * 864e5;
 const pos = {}; // chỗ đang cuộn của từng mục, để quay lại đúng chỗ cũ
 function setTab(t, top) {
   if (t === tab && !top) return scrollTo({ top: 0, behavior: 'smooth' }); // chạm lại mục đang mở: về đầu trang
@@ -274,8 +276,9 @@ function render() {
   ({ products: vProducts, bills: vBills, stats: vStats, settings: vSettings })[tab]();
   drawBar(); cap();
 }
+const drawDot = () => $('#tabs [data-t=settings]').classList.toggle('dot', !!(backupDue() || syncStuck()));
 function drawBar() {
-  document.querySelector('#tabs [data-t=settings]').classList.toggle('dot', !!backupDue());
+  drawDot();
   const b = $('#selbar'); let html = '';
   if (tab === 'products' && mode === 'sell' && sale.lines.length) {
     const n = sale.lines.reduce((s, l) => s + l.qty, 0), code = sale.edit && invoices.find(v => v.id === sale.edit)?.code;
@@ -377,6 +380,7 @@ function flushPrices() {
 }
 // Đổi giá bán thì đơn đang chọn dở (nếu chưa sửa giá riêng) cũng đổi theo
 const syncPrice = (p, old) => sale.lines.forEach(l => { if (l.pid === p.id && l.price === old && !sale.edit) l.price = p.price; });
+const followProduct = (p, old) => { syncPrice(p, old); sale.lines.forEach(l => { if (l.pid === p.id && !sale.edit) { l.name = p.name; if (isNum(p.cost)) l.cost = p.cost; else delete l.cost; } }); };
 
 function editProduct(old) {
   flushPrices();
@@ -407,14 +411,14 @@ function editProduct(old) {
     if (isNaN(p.price)) { toast('Hãy nhập giá bán'); return m.q('#ePrice').focus(); }
     if (!old) p.order = Math.min(0, ...products.map(x => x.order)) - 1; // sản phẩm mới lên đầu
     try { await write(st => st.put(p)); } catch (e) { return fail(e); }
-    if (old) { const was = old.price; products[products.indexOf(old)] = p; syncPrice(p, was); sale.lines.forEach(l => { if (l.pid === p.id && !sale.edit) { l.name = p.name; if (isNum(p.cost)) l.cost = p.cost; else delete l.cost; } }); saveDraft(); }
-    else products.unshift(p);
+    const at = products.findIndex(x => x.id === p.id);
+    if (at >= 0) { products[at] = p; followProduct(p, old.price); saveDraft(); } else products.unshift(p);
     m.close(); refreshList(); toast('Đã lưu'); fitPhotos().catch(console.error);
   };
   if (old) m.q('#eDel').onclick = async () => {
     if (!await ask('Xóa sản phẩm?', `"${old.name}" sẽ bị xóa khỏi danh sách. Hóa đơn cũ vẫn giữ nguyên.`, 'Xóa', true)) return;
     try { await write(st => st.delete(old.id)); } catch (e) { return fail(e); }
-    products = products.filter(x => x !== old);
+    products = products.filter(x => x.id !== old.id);
     stockIn = stockIn.filter(l => l.pid !== old.id); if (!sale.edit) sale.lines = sale.lines.filter(l => l.pid !== old.id);
     saveDraft(); m.close(); refreshList(); toast('Đã xóa');
   };
@@ -763,12 +767,13 @@ function vSettings() {
   const field = ([k, t, im]) => `<label class="fr"><span>${t}</span><input data-set="${k}" autocomplete="off" enterkeyhint="done" ${im ? `inputmode="${im}"` : ''} value="${esc(settings[k])}"></label>`;
   const act = (id, i, t, sub) => `<button class="act" id="${id}"><span class="tile">${ic(i)}</span><span class="nm"><b>${t}</b><small id="${id}R">${sub}</small></span>${ic('chev')}</button>`;
   $('#view').innerHTML = `
+    <p class="note ver">Phiên bản ${APP_VERSION}</p>
     ${isStandalone ? '' : `<div class="panel">${installEvt ? act('inst', 'down', 'Cài app vào điện thoại', 'Mở nhanh, dùng được khi mất mạng') : `<div class="pad"><b>Cài app vào điện thoại</b><p>${isIOS ? 'Mở trang này bằng <b>Safari</b>, bấm nút <b>Chia sẻ</b>, chọn <b>Thêm vào MH chính</b>.' : 'Mở trang này bằng <b>Chrome</b>, bấm dấu <b>ba chấm</b> ở góc trên, chọn <b>Thêm vào màn hình chính</b> hoặc <b>Cài đặt ứng dụng</b>.'}</p></div>`}</div>`}
     <h2 class="mh"><span>Giao diện</span></h2>
     <div class="panel tms" role="radiogroup" aria-label="Giao diện">${THEMES.map(([k, t]) => `<button class="tm" role="radio" data-th="${k}" aria-checked="${k === document.documentElement.dataset.theme}"><span class="mini" data-theme="${k}"><i></i><i></i><i></i></span><b>${ic('check')}${t}</b></button>`).join('')}</div>
     <h2 class="mh"><span>Dữ liệu</span></h2>
-    <div class="panel">${act('bk', 'down', 'Sao lưu ngay', lastBackup ? 'Lần gần nhất ' + fday(lastBackup) : 'Chưa sao lưu lần nào ở bản này')}${act('rs', 'up', 'Khôi phục từ file', 'Lấy lại dữ liệu đã sao lưu')}</div>
-    <p class="note">Sản phẩm, ảnh và hóa đơn chỉ nằm trên máy này.</p>
+    <div class="panel">${CLOUD ? act('cl', 'cloud', 'Tự lưu lên mạng', esc(syncState())) : ''}${act('bk', 'down', 'Sao lưu ngay', lastBackup ? 'Lần gần nhất ' + fday(lastBackup) : 'Chưa sao lưu lần nào ở bản này')}${act('rs', 'up', 'Khôi phục từ file', 'Lấy lại dữ liệu đã sao lưu')}</div>
+    <p class="note">${sync ? 'Sản phẩm, ảnh và hóa đơn tự lưu lên mạng mỗi khi có thay đổi.' : 'Sản phẩm, ảnh và hóa đơn chỉ nằm trên máy này.'}</p>
     <h2 class="mh"><span>Cửa hàng</span></h2>
     <div class="panel">${F.map(field).join('')}</div>
     <h2 class="mh"><span>Nhận chuyển khoản</span></h2>
@@ -784,7 +789,7 @@ function vSettings() {
   $('#qrPick').onclick = async () => { const f = await pickFile('image/*'); if (!f) return; try { [settings.qr] = await drawImg(f, [600], 'image/png'); await saveSettings(); vSettings(); toast('Đã đổi mã QR'); } catch (e) { fail(e); } };
   if (settings.qr) $('#qrDel').onclick = async () => { settings.qr = ''; await saveSettings(); vSettings(); };
   if ($('#inst')) $('#inst').onclick = async () => { installEvt.prompt(); await installEvt.userChoice; installEvt = null; vSettings(); };
-  $('#chk').onclick = checkUpdate; $('#bk').onclick = backup;
+  $('#chk').onclick = checkUpdate; $('#bk').onclick = backup; if (CLOUD) $('#cl').onclick = openSync;
   $('#rs').onclick = async () => { const f = await pickFile('.json,application/json'); if (f) restore(f); };
 }
 async function backup() {
@@ -798,25 +803,28 @@ async function restore(file) {
   const ok = d && Array.isArray(d.products) && Array.isArray(d.invoices) && [...d.products, ...d.invoices].every(x => x && x.id) && d.invoices.every(v => Array.isArray(v.items));
   if (!ok) return tell('Không dùng được file này', 'Đây không phải file sao lưu của Mẹ Chivas. Dữ liệu trên máy vẫn giữ nguyên.');
   const pics = d.products.filter(p => p.img).length;
-  if (!await ask('Khôi phục dữ liệu?', `File ngày ${d.exported ? fdate(d.exported) : 'không rõ'}: ${d.products.length} sản phẩm (${pics} có ảnh), ${d.invoices.length} hóa đơn. Dữ liệu đang có trên máy (${products.length} sản phẩm, ${invoices.length} hóa đơn) sẽ được thay hết.`, 'Khôi phục', true)) return;
+  if (!await ask('Khôi phục dữ liệu?', `File ngày ${d.exported ? fdate(d.exported) : 'không rõ'}: ${d.products.length} sản phẩm (${pics} có ảnh), ${d.invoices.length} hóa đơn. Dữ liệu đang có trên máy (${products.length} sản phẩm, ${invoices.length} hóa đơn) sẽ được thay hết${sync ? ', các máy dùng chung mã gia đình cũng đổi theo' : ''}.`, 'Khôi phục', true)) return;
   const next = { ...DEFAULTS, ...d.settings }, at = Date.parse(d.exported) || 0, dr = d.draft || {}; // file cũ không có draft, theme
   const draft = { sale: Array.isArray(dr.sale?.lines) ? { ...newSale(), ...dr.sale } : newSale(), stockIn: Array.isArray(dr.stockIn) ? dr.stockIn : [] };
+  busy = true; // đang thay toàn bộ dữ liệu, chưa nhận phần của máy khác
   try {
     await write((ps, is, ms) => { ps.clear(); is.clear(); d.products.forEach(p => ps.put(p)); d.invoices.forEach(v => is.put(v)); ms.put({ key: 'settings', value: next }); ms.put({ key: 'seeded', value: 1 }); ms.put({ key: 'draft', value: draft }); ms.put({ key: 'lastBackup', value: at }); });
-  } catch (e) { return fail(e); }
-  settings = next; lastBackup = at; await loadAll(); sale = draft.sale; stockIn = draft.stockIn.filter(l => prod(l.pid));
+    settings = next; lastBackup = at; await loadAll();
+  } catch (e) { return fail(e); } finally { busy = false; }
+  sale = draft.sale; stockIn = draft.stockIn.filter(l => prod(l.pid));
   if (THEMES.some(t => t[0] === d.theme)) setTheme(d.theme);
   await fillCosts(COST_UPDATE, true).catch(console.error); render(); toast('Đã khôi phục dữ liệu'); fitPhotos().catch(console.error);
 }
 // Điền giá nhập trong data.js, mỗi máy đúng 1 lần, chỉ món TRÙNG TÊN. Giá nhập cũ được giữ trong meta để còn lấy lại được.
 // missing = true: vừa khôi phục file sao lưu cũ, chỉ điền món chưa có giá nhập
 async function fillCosts({ id, costs }, missing) {
-  if (!missing && await getMeta(id)) return 0;
+  if (!missing && (settings.filled?.[id] || await getMeta(id))) return 0; // settings.filled đi theo mọi máy: máy khác đã điền thì thôi, khỏi đè giá vừa sửa tay
   const key = s => String(s ?? '').normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim();
   const map = new Map(costs.map(([n, c]) => [key(n), c])), old = products.filter(p => map.has(key(p.name)) && !(missing && isNum(p.cost)));
   const list = old.map(p => ({ ...p, cost: map.get(key(p.name)) }));
-  await write((ps, is, ms) => { list.forEach(p => ps.put(p)); if (!missing) ms.put({ key: id, value: { at: Date.now(), old: old.map(p => [p.id, p.cost ?? null]) } }); });
-  applyProducts(list);
+  const next = { ...settings, filled: { ...settings.filled, [id]: 1 } };
+  await write((ps, is, ms) => { list.forEach(p => ps.put(p)); ms.put({ key: 'settings', value: next }); if (!missing) ms.put({ key: id, value: { at: Date.now(), old: old.map(p => [p.id, p.cost ?? null]) } }); });
+  settings = next; applyProducts(list);
   if (!sale.edit) sale.lines.forEach(l => { const p = list.find(x => x.id === l.pid); if (p) l.cost = p.cost; });
   return list.length;
 }
@@ -831,7 +839,269 @@ async function checkUpdate() {
   } catch { r.textContent = 'Chưa kiểm tra được, hãy bật mạng rồi thử lại.'; }
 }
 
-/* ---------- 9. Khởi động ---------- */
+/* ---------- 9. Tự lưu lên mạng (đồng bộ bằng mã gia đình) ---------- */
+// Máy vẫn dùng dữ liệu của chính nó nên mất mạng vẫn chạy. Có thay đổi thì gửi phần mới, rồi nhận phần của máy khác. Máy chủ: worker.js.
+// Khóa của từng bản ghi: p:<mã sản phẩm>, v:<mã hóa đơn>, s (cài đặt). Đơn đang chọn dở và màu giao diện là của riêng từng máy, không gửi.
+// Trong kho meta: 'sync' = { tk, code, id, rev, at, join }; 'b:<khóa>' = { r, d } hoặc { r, x: 1 } là bản cuối cùng máy này và máy chủ GIỐNG NHAU.
+// So bản đó với dữ liệu đang có là biết máy này vừa thêm, sửa, xóa gì, nên các chỗ khác trong app không phải báo gì thêm.
+const CLOUD = /\.workers\.dev$/.test(location.hostname) || ['127.0.0.1', 'localhost'].includes(location.hostname); // link GitHub cũ không có máy chủ
+let sync = null, busy = false, syncing = false, syncAgain = false, syncWait = false, syncTxt = '', syncErr = '', syncTimer;
+const base = new Map(), picIds = new Map(), pics = new Map(); // khóa -> bản giống nhau; ảnh -> mã ảnh; mã ảnh -> ảnh
+const J = JSON.stringify, PICS = ['img', 'big', 'qr'], PIC = /^[0-9a-z]{1,8}-[0-9a-f]{16}$/;
+
+// Ảnh được gửi riêng 1 lần theo mã, bản ghi chỉ mang mã ảnh, nên sửa giá không phải gửi lại ảnh
+function picId(s) {
+  if (typeof s !== 'string' || !s.startsWith('data:')) return s;
+  let h = picIds.get(s); if (h) return h;
+  let a = 0xdeadbeef, b = 0x41c6ce57;
+  for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); }
+  a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+  b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+  h = s.length.toString(36) + '-' + [a, b].map(x => (x >>> 0).toString(16).padStart(8, '0')).join('');
+  picIds.set(s, h); pics.set(h, s); return h;
+}
+const pack = o => { const r = {}; Object.keys(o).sort().forEach(k => { if (o[k] !== undefined) r[k] = PICS.includes(k) ? picId(o[k]) : o[k]; }); return r; };
+const unpack = o => { const r = { ...o }; PICS.forEach(k => { if (PIC.test(r[k])) r[k] = pics.get(r[k]) || ''; }); return r; };
+function localItems() {
+  const m = new Map([['s', J(pack(settings))]]);
+  products.forEach(p => m.set('p:' + p.id, J(pack(p)))); invoices.forEach(v => m.set('v:' + v.id, J(pack(v)))); return m;
+}
+function changes() {
+  const out = [], now = localItems();
+  for (const [k, d] of now) { const b = base.get(k); if (!b || b.x || b.d !== d) out.push({ k, r: b?.r || 0, d }); }
+  for (const [k, b] of base) if (!b.x && !now.has(k)) out.push({ k, r: b.r, x: 1 });
+  return out;
+}
+// Sản phẩm mẫu còn nguyên, chưa ai đụng tới: không bao giờ được đè lên sản phẩm đã sửa
+const fresh = (id, d) => { const s = /^s\d+$/.test(id) && SEED_PRODUCTS[id.slice(1) - 1]; return !!s && d.name === s[0] && d.price === s[1] && !d.img && !isNum(d.stock); };
+
+// Trộn khi hai bên cùng sửa một bản ghi: mỗi ô lấy bên có sửa. was = bản giống nhau lần cuối, không có (máy mới vào) thì ô trống nhường ô có dữ liệu, còn lại theo keep
+const GROUPS = [['img', 'big'], ['items', 'discount', 'ship', 'total']]; // các ô phải đi cùng nhau
+function merge(k, was, mine, theirs, keep) {
+  const out = { ...theirs }, val = (o, x) => o[x] === '' || o[x] === undefined ? null : o[x], same = (a, b, ks) => J(ks.map(x => val(a, x))) === J(ks.map(x => val(b, x)));
+  const none = (o, x) => val(o, x) === null || (k === 's' && o[x] === DEFAULTS[x]), solo = [...new Set([...Object.keys(mine), ...Object.keys(theirs)])].filter(x => x !== 'fit' && !GROUPS.flat().includes(x));
+  for (const ks of [...GROUPS, ...solo.map(x => [x])]) {
+    const x = ks[0]; let take;
+    if (same(mine, theirs, ks)) continue;
+    if (x === 'counter') take = (mine.counter || 0) > (theirs.counter || 0);
+    else if (x === 'stock' && was && [was, mine, theirs].every(o => isNum(o.stock))) { out.stock = Math.max(0, theirs.stock + mine.stock - was.stock); continue; } // hai máy cùng bán: trừ cả hai
+    else if (was) take = !same(mine, was, ks);
+    else take = none(theirs, x) || (!none(mine, x) && keep);
+    if (take) ks.forEach(y => { if (mine[y] === undefined) delete out[y]; else out[y] = mine[y]; });
+  }
+  const ph = GROUPS[0], f = !same(out, theirs, ph) ? mine.fit : theirs.fit || (same(mine, theirs, ph) ? mine.fit : undefined); // khung ảnh đi theo ảnh
+  if (f) out.fit = f; else delete out.fit;
+  return out;
+}
+
+async function call(path, o = {}) {
+  const c = new AbortController(), t = setTimeout(() => c.abort(), 60000);
+  try {
+    let r, x;
+    try {
+      r = await fetch('/api/' + path, { method: o.method || (o.body ? 'POST' : 'GET'), signal: c.signal, cache: 'no-store', headers: { ...(sync?.tk && { authorization: 'Bearer ' + sync.tk }), ...(o.body && { 'content-type': o.text ? 'text/plain' : 'application/json' }) }, body: o.body && (o.text ? o.body : J(o.body)) });
+      x = r.ok && o.raw ? await r.text() : await r.json().catch(() => ({}));
+    } catch { throw Object.assign(new Error('Chưa có mạng'), { status: 0 }); }
+    if (!r.ok) throw Object.assign(new Error(x.error || 'Máy chủ đang bận'), { status: r.status });
+    return x;
+  } finally { clearTimeout(t); }
+}
+const pool = async (list, n, fn) => { const l = [...list]; await Promise.all(Array.from({ length: n }, async () => { while (l.length) await fn(l.shift()); })); };
+const keysOf = s => new Promise((res, rej) => { const r = db.transaction(s).objectStore(s).getAllKeys(); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+
+// Chỉ thay dữ liệu đang hiện khi người dùng không mở cửa sổ và không đang gõ. Không thì đợi, đóng cửa sổ xong nhận tiếp
+const idle = () => { const a = document.activeElement; return !busy && !sheets.length && !dirty.size && !(a?.matches('input,textarea') && a.id !== 'q'); };
+const saveSync = () => write((p, i, m) => m.put({ key: 'sync', value: sync }));
+async function loadSync() {
+  const all = await read('meta'); base.clear(); sync = null;
+  all.forEach(({ key, value }) => { if (key === 'sync') sync = value; else if (key.startsWith('b:')) base.set(key.slice(2), value); });
+}
+const swap = (o, n) => { Object.keys(o).forEach(k => delete o[k]); Object.assign(o, n); }; // giữ nguyên đối tượng, vì chỗ khác đang trỏ tới nó
+
+// Tải ảnh còn thiếu của các bản ghi sắp nhận
+async function fetchPics(items) {
+  const need = new Set(), gone = new Set(), own = it => PICS.map(k => it.o[k]).filter(h => PIC.test(h) && !pics.has(h));
+  items.forEach(it => { it.o = it.x ? {} : JSON.parse(it.d); own(it).forEach(h => need.add(h)); });
+  await pool(need, 4, async h => {
+    let s; try { s = await call('anh/' + h, { raw: true }); } catch (e) { if (e.status !== 404) throw e; gone.add(h); return; }
+    if (picId(s) !== h) throw new Error('Ảnh tải về bị lỗi');
+  });
+  if (gone.size) items.forEach(it => { if (own(it).length) { PICS.forEach(k => { if (gone.has(it.o[k])) it.o[k] = ''; }); it.d = J(it.o); } });
+}
+// Nhận một nhóm bản ghi từ máy chủ. Trộn, ghi và đổi trên màn hình trong cùng một nhịp nên không chen ngang việc người dùng đang làm
+async function take(items, rev) {
+  const now = localItems(), put = { p: [], v: [] }, del = { p: new Set(), v: new Set() }, seen = []; let cfg = null;
+  for (const { k, r, x, d, o: theirs } of items) {
+    const b = base.get(k), t = k[0], id = k.slice(2), mine = now.has(k) ? JSON.parse(now.get(k)) : null, was = b && !b.x ? JSON.parse(b.d) : null;
+    if (b && b.r >= r) continue;
+    seen.push([k, x ? { r, x: 1 } : { r, d }]);
+    if (x) { if (mine && t !== 's' && (was ? now.get(k) === b.d : sync.join && (!sync.join.keep || fresh(id, mine)))) del[t].add(id); continue; } // máy này vừa sửa thì giữ lại
+    if (!mine) { if (was ? b.d !== d : !(sync.join?.blank && t === 'p' && fresh(id, theirs))) put[t].push(unpack(theirs)); continue; }
+    const got = !was && t === 'p' && fresh(id, mine) ? theirs : !was && t === 'p' && fresh(id, theirs) ? mine : merge(k, was, mine, theirs, !sync.join || sync.join.keep);
+    if (J(pack(got)) === now.get(k)) continue;
+    if (t === 's') cfg = { ...DEFAULTS, ...unpack(got) }; else put[t].push(unpack(got));
+  }
+  // Hai máy cùng lập hóa đơn lúc mất mạng thì trùng số: máy gửi sau đổi sang số kế tiếp
+  if (!sync.join && put.v.length) {
+    const codes = new Set(put.v.map(v => v.code)), dup = invoices.filter(v => !base.has('v:' + v.id) && codes.has(v.code) && !put.v.some(n => n.id === v.id));
+    if (dup.length) { cfg = { ...(cfg || settings) }; dup.reverse().forEach(v => { cfg.counter = Math.max(cfg.counter, ...[...invoices, ...put.v].map(y => +/^HD(\d+)$/.exec(y.code)?.[1] || 0)) + 1; v.code = 'HD' + String(cfg.counter).padStart(4, '0'); put.v.push({ ...v }); }); }
+  }
+  if (rev) sync.rev = rev;
+  const saved = write((ps, is, ms) => {
+    put.p.forEach(p => ps.put(p)); put.v.forEach(v => is.put(v)); del.p.forEach(id => ps.delete(id)); del.v.forEach(id => is.delete(id));
+    if (cfg) ms.put({ key: 'settings', value: cfg }); seen.forEach(([k, v]) => ms.put({ key: 'b:' + k, value: v })); ms.put({ key: 'sync', value: sync });
+  });
+  seen.forEach(([k, v]) => base.set(k, v)); if (cfg) settings = cfg;
+  put.p.forEach(n => { const o = prod(n.id); if (!o) return products.push(n); const old = o.price; swap(o, n); followProduct(o, old); });
+  put.v.forEach(n => { const o = invoices.find(v => v.id === n.id); o ? swap(o, n) : invoices.push(n); });
+  if (del.p.size) { products = products.filter(p => !del.p.has(p.id)); stockIn = stockIn.filter(l => !del.p.has(l.pid)); if (!sale.edit) sale.lines = sale.lines.filter(l => !del.p.has(l.pid)); }
+  if (del.v.size) invoices = invoices.filter(v => !del.v.has(v.id));
+  products.sort((a, b) => a.order - b.order); invoices.sort((a, b) => b.date - a.date);
+  if (put.p.length || put.v.length || del.p.size || del.v.size || cfg) { saveDraft(); $('#shop').textContent = settings.shopName; tab === 'products' ? refreshList() : render(); }
+  try { await saved; } catch (e) { await loadAll(); await loadSync(); throw e; } // máy đầy bộ nhớ: quay về đúng những gì đã lưu
+}
+
+// Máy vừa nhập mã: xem trước dữ liệu trên mạng. Hai bên khác nhau thật sự thì hỏi, không tự đoán
+async function prepareJoin() {
+  const all = []; let since = 0, res, n = 0;
+  do { res = await call('dongbo', { body: { since } }); all.push(...res.items); since = res.items.at(-1)?.r ?? since; } while (res.more);
+  const now = localItems();
+  for (const { k, x, d } of all) {
+    const m = now.get(k); if (!m || m === d) continue;
+    const a = JSON.parse(m), b = x ? null : JSON.parse(d), id = k.slice(2), p = k[0] === 'p';
+    if (p && (fresh(id, a) || (b && fresh(id, b)))) continue;
+    if (x || J(pack(merge(k, null, a, b, true))) !== J(pack(merge(k, null, a, b, false)))) n++;
+  }
+  let keep = true;
+  if (n) {
+    keep = await new Promise(res => {
+      let v = null;
+      const m = sheet({ title: 'Hai bên khác nhau', alert: true, body: `<p>Có ${n} mục trên máy này khác với bản đã lưu trên mạng. Giữ theo bên nào? Những mục còn lại được gộp đủ cả hai bên.</p>`, foot: '<button class="btn alt" data-v="0">Theo bản trên mạng</button><button class="btn" data-v="1">Theo máy này</button>', onclose: () => res(v) });
+      m.q('.sf').onclick = e => { const b = e.target.closest('[data-v]'); if (b) { v = b.dataset.v === '1'; m.close(); } };
+    });
+    if (keep === null) { await leaveSync(); throw Object.assign(new Error('Chưa bật'), { stop: 1 }); }
+  }
+  sync.join = { keep, any: all.some(it => it.k[0] === 'p' && !it.x), blank: all.every(it => it.x || it.k === 's' || (it.k[0] === 'p' && fresh(it.k.slice(2), JSON.parse(it.d)))) };
+  await saveSync();
+}
+async function leaveSync() {
+  const ks = (await keysOf('meta')).filter(k => k === 'sync' || k.startsWith('b:')); sync = null; base.clear(); syncErr = syncTxt = '';
+  await write((p, i, m) => ks.forEach(k => m.delete(k)));
+}
+
+async function pull() {
+  let done = 0;
+  for (;;) {
+    const res = await call('dongbo', { body: { since: sync.rev } });
+    if (sync.id && (res.id !== sync.id || res.rev < sync.rev)) { // máy chủ đã làm lại từ đầu: so lại toàn bộ như máy mới vào
+      const { tk, code, at } = sync; await leaveSync(); sync = { tk, code, at, id: '', rev: 0, join: {} }; await saveSync(); return false;
+    }
+    sync.id = res.id;
+    const last = res.items.at(-1)?.r, items = res.items.filter(it => !(base.get(it.k)?.r >= it.r));
+    if (!items.length && last) { sync.rev = last; await saveSync(); }
+    for (let i = 0; i < items.length; i += 8) {
+      const part = items.slice(i, i + 8); await fetchPics(part);
+      if (!idle()) { syncWait = true; return null; }
+      await take(part, part.at(-1).r); done += part.length;
+      if (items.length > 8 || res.more) note(`Đang tải về ${done}/${done + items.length - i - part.length}${res.more ? '+' : ''}`);
+    }
+    if (!res.more) return true;
+  }
+}
+async function push() {
+  let list = changes(), redo = false, bad = 0;
+  if (list.some(c => c.x)) { // chỉ báo xóa khi trong kho của máy thật sự không còn
+    const have = new Set([...(await keysOf('products')).map(k => 'p:' + k), ...(await keysOf('invoices')).map(k => 'v:' + k)]);
+    list = list.filter(c => !c.x || !have.has(c.k));
+  }
+  for (let i = 0; i < list.length; i += 10) {
+    let part = list.slice(i, i + 10);
+    if (list.length > 10) note(`Đang gửi lên ${i}/${list.length}`);
+    for (let turn = 0; turn < 2 && part.length; turn++) {
+      const res = await call('dongbo', { body: { put: part } }), okd = part.filter(c => res.ok[c.k]), stuck = new Set([...res.clash.map(c => c.k), ...res.bad]);
+      if (okd.length) { okd.forEach(c => base.set(c.k, c.x ? { r: res.ok[c.k], x: 1 } : { r: res.ok[c.k], d: c.d })); await write((p, v, m) => okd.forEach(c => m.put({ key: 'b:' + c.k, value: base.get(c.k) }))); }
+      if (res.clash.length) { await fetchPics(res.clash); if (idle()) { await take(res.clash); redo = true; } else syncWait = true; }
+      bad += res.bad.length; if (res.bad.length) console.error('Máy chủ không nhận', res.bad);
+      part = part.filter(c => !res.ok[c.k] && !stuck.has(c.k));
+      if (part.length && !turn) await pool(res.need.filter(h => pics.has(h)), 3, h => call('anh/' + h, { method: 'PUT', body: pics.get(h), text: true }));
+    }
+    bad += part.length;
+  }
+  if (bad) throw new Error(`Có ${bad} mục chưa lưu được`);
+  return redo;
+}
+async function syncNow() {
+  clearTimeout(syncTimer); if (!sync?.tk || !db) return;
+  if (syncing) { syncAgain = true; return; }
+  syncing = true; syncAgain = syncWait = false; const first = !!sync.join;
+  try {
+    for (let i = 0; i < 5; i++) {
+      if (sync.join && !('keep' in sync.join)) await prepareJoin();
+      for (const list of [products]) for (let j = 0; j < list.length; j++) { picId(list[j]?.img); picId(list[j]?.big); if (j % 12 === 11) await new Promise(r => setTimeout(r)); } // tính mã ảnh từng ít một cho khỏi giật
+      const got = await pull(); if (got === false) continue;
+      if (got === null && sync.join) break; // máy mới vào mà chưa nhận đủ thì chưa được gửi
+      if (sync.join) {
+        const drop = sync.join.any ? products.filter(p => !base.has('p:' + p.id) && fresh(p.id, p)) : []; // hàng mẫu mà nhà đã xóa
+        sync.join = null; await write((p, v, m) => { drop.forEach(x => p.delete(x.id)); m.put({ key: 'sync', value: sync }); });
+        if (drop.length) { products = products.filter(p => !drop.includes(p)); refreshList(); }
+      }
+      if (!await push()) break;
+    }
+    syncErr = '';
+    if (!syncWait) { sync.at = Date.now(); await saveSync(); if (first) toast('Đã lưu hết lên mạng'); }
+  } catch (e) {
+    if (!e.stop) { syncErr = e.message; if (e.status !== 0) console.error(e); }
+    if (e.status === 401 && sync) { sync.tk = ''; await saveSync().catch(console.error); }
+  }
+  syncing = false; note(''); drawDot();
+  if (picIds.size > products.length * 3 + 60) { picIds.clear(); pics.clear(); }
+  if (sync?.tk && !syncErr && idle()) { fitPhotos().catch(console.error); fillCosts(COST_UPDATE).then(n => { if (n) refreshList(); }, console.error); }
+  if (syncAgain) plan(500);
+}
+function plan(ms) { clearTimeout(syncTimer); syncTimer = setTimeout(syncNow, ms); }
+// Gọi sau mỗi lần ghi dữ liệu: có gì mới thì gửi
+let touchTimer;
+function touch() { if (!sync?.tk) return; clearTimeout(touchTimer); touchTimer = setTimeout(() => { if (syncing) syncAgain = true; else if (sync?.tk && changes().length) syncNow(); }, 1000); }
+const syncState = () => !sync ? 'Chưa bật. Chạm để nhập mã gia đình' : !sync.tk ? 'Cần nhập lại mã gia đình' : syncTxt || (syncErr ? (syncErr === 'Chưa có mạng' ? 'Chưa có mạng, có mạng sẽ tự lưu' : syncErr + ', sẽ tự thử lại') : sync.at ? 'Đã lưu ' + fdate(sync.at) : 'Đang kết nối…');
+function note(s) { syncTxt = s; const e = $('#clR'); if (e) e.textContent = syncState(); }
+const syncStuck = () => sync && (!sync.tk || (syncErr && Date.now() - (sync.at || 0) > 864e5)); // hơn 1 ngày chưa lưu được thì hiện chấm nhắc
+
+const newCode = () => { const a = 'abcdefghjkmnpqrstuvwxyz', n = '23456789', g = s => [...crypto.getRandomValues(new Uint32Array(4))].map(x => s[x % s.length]).join(''); return `${g(a)}-${g(n)}-${g(a)}`; };
+async function openSync() {
+  if (sync?.tk) {
+    const m = sheet({
+      title: 'Tự lưu lên mạng',
+      body: `<div class="group"><div class="fr in"><span>Mã gia đình</span><b class="code">${esc(sync.code)}</b></div></div><p>Sản phẩm, ảnh và hóa đơn tự lưu mỗi khi có thay đổi. Máy khác vào Cài đặt, nhập mã này là thấy cùng dữ liệu. Chỉ đưa mã cho người nhà.</p>`,
+      foot: '<button class="btn bad" data-off>Tắt ở máy này</button><button class="btn" data-copy>Chép mã</button>'
+    });
+    m.q('[data-copy]').onclick = async () => { try { await navigator.clipboard.writeText(sync.code); toast('Đã chép mã'); } catch { toast('Hãy tự ghi lại mã'); } };
+    m.q('[data-off]').onclick = async () => {
+      if (!await ask('Tắt tự lưu?', 'Dữ liệu trên máy này và trên mạng đều giữ nguyên. Từ lúc tắt, thay đổi ở máy này không được lưu lên mạng nữa.', 'Tắt', true)) return;
+      if (syncing) return toast('Đang lưu dở, đợi một chút rồi bấm lại');
+      try { await leaveSync(); } catch (e) { return fail(e); } m.close(); vSettings(); drawBar();
+    };
+    return;
+  }
+  let on; try { on = (await call('nha')).on; } catch { return tell('Chưa kết nối được', 'Hãy bật mạng rồi thử lại.'); }
+  const m = sheet({
+    title: on ? 'Nhập mã gia đình' : 'Đặt mã gia đình', lock: true,
+    body: `<div class="group"><label class="fr"><span>Mã gia đình</span><input id="fCode" maxlength="40" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" value="${on ? '' : newCode()}"></label></div>
+      <p>${on ? 'Nhập đúng mã đã đặt ở máy đầu tiên.' : 'Đây là mã app tạo sẵn. Có thể đổi mã khác, ít nhất 8 ký tự, có cả chữ và số. Hãy ghi lại, máy khác cần mã này. Ai có mã sẽ xem được sản phẩm và hóa đơn.'}</p>`,
+    foot: `<button class="btn" id="fOk">${on ? 'Vào' : 'Bật tự lưu'}</button>`
+  });
+  m.q('#fOk').onclick = async e => {
+    const b = e.currentTarget, code = m.q('#fCode').value.trim(); if (!code) return m.q('#fCode').focus();
+    b.disabled = true;
+    try {
+      const { tk } = await call(on ? 'vao' : 'ma', { body: { code } });
+      if (!sync) await leaveSync(); // dọn dấu cũ còn sót để không hiểu nhầm là máy này đã xóa hàng
+      sync = sync ? { ...sync, tk, code } : { tk, code, id: '', rev: 0, at: 0, join: {} }; await saveSync();
+    } catch (x) { b.disabled = false; return toast(x.message); }
+    document.activeElement?.blur(); m.close(); vSettings(); syncNow();
+  };
+}
+
+/* ---------- 10. Khởi động ---------- */
 (async () => {
   // App cài từ bản v8 trở về trước: chữ giờ, pin của iPhone luôn màu trắng nên cần dải sẫm ở mép trên
   document.documentElement.classList.toggle('old', isIOS && navigator.standalone === true && !/[?&]v=/.test(location.search));
@@ -857,7 +1127,8 @@ async function checkUpdate() {
       });
     }, () => {});
   }
-  document.addEventListener('visibilitychange', () => { if (document.hidden) flushPrices(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { flushPrices(); setTimeout(() => { if (sync?.tk && changes().length) syncNow(); }, 60); } else syncNow(); }); // rời app: gửi nốt; quay lại: nhận phần mới
+  addEventListener('online', () => syncNow()); setInterval(() => { if (!document.hidden) syncNow(); }, 6e4);
 
   // Bàn phím hiện lên: ẩn thanh dưới, thu cửa sổ nổi vừa phần còn nhìn thấy
   const vv = window.visualViewport;
@@ -880,9 +1151,11 @@ async function checkUpdate() {
     await loadAll();
     lastBackup = (await getMeta('lastBackup')) || 0;
     const d = await getMeta('draft'); if (d) { sale = { ...newSale(), ...d.sale }; stockIn = (d.stockIn || []).filter(l => prod(l.pid)); }
-    const filled = await fillCosts(COST_UPDATE).catch(e => { console.error(e); return 0; }); // lỗi thì lần mở sau điền lại
+    if (CLOUD) await loadSync();
+    const filled = sync ? 0 : await fillCosts(COST_UPDATE).catch(e => { console.error(e); return 0; }); // lỗi thì lần mở sau điền lại
     render(); if (filled) toast(`Đã điền giá nhập ${filled} sản phẩm`);
     fitPhotos().catch(console.error); // lỗi thì ảnh vẫn hiện như cũ, lần mở sau dò lại
+    syncNow();
   } catch (e) {
     console.error(e);
     $('#view').innerHTML = '<div class="panel empty"><b>Chưa mở được dữ liệu</b>Dữ liệu vẫn nằm trên máy. Hãy đóng hẳn app rồi mở lại. Đừng xóa app.</div>';

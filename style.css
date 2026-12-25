@@ -146,6 +146,8 @@ main{max-width:640px;margin:0 auto;padding:calc(var(--sat) + 18px) 16px calc(var
 .mh:first-child{margin-top:4px}
 .mh span+span{font-weight:500;color:var(--mu);font-size:15px;font-variant-numeric:tabular-nums}
 .note{margin:-6px 10px 0;font-size:14px;color:var(--mu)}
+.note.ver{margin:-4px 6px 14px}
+.code{user-select:all;-webkit-user-select:all;overflow-wrap:anywhere;text-align:right}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:52px;padding:0 22px;border-radius:26px;font-weight:600;white-space:nowrap;color:var(--btnink);background:var(--btn);box-shadow:var(--btnsh)}
 .btn.alt,.btn.bad{box-shadow:none;background:var(--wash);color:var(--ink)}
 .btn.bad{background:var(--redbg);color:var(--red)}

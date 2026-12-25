@@ -1,8 +1,14 @@
 {
-  // Đưa lên Cloudflare: chạy "wrangler deploy" trong thư mục này. ĐỪNG đổi name: đổi link là mất ảnh và hóa đơn trên điện thoại
+  // Đưa lên Cloudflare: chạy "wrangler deploy" trong thư mục này. ĐỪNG đổi name: đổi link là máy đang dùng mất ảnh và hóa đơn
   "name": "me-chivas",
+  "main": "worker.js",
   "compatibility_date": "2026-05-01",
-  "assets": { "directory": "." },
+  "assets": { "directory": ".", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+  // Kho dữ liệu đồng bộ. ĐỪNG đổi class_name và migrations: mất dữ liệu trên mạng
+  "durable_objects": { "bindings": [{ "name": "NHA", "class_name": "Nha" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Nha"] }],
+  // Quên mã gia đình: tăng số này rồi đăng lại. Dữ liệu giữ nguyên, các máy nhập lại mã mới
+  "vars": { "DAT_LAI": "0" },
   "workers_dev": true,
   "preview_urls": false
 }
