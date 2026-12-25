@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = 'v14'; // <<< MỖI LẦN SỬA CODE: đổi số ở 3 chỗ: đây, CACHE trong sw.js, ?v= trong index.html
+const APP_VERSION = 'v15'; // <<< MỖI LẦN SỬA CODE: đổi số ở 3 chỗ: đây, CACHE trong sw.js, ?v= trong index.html
 /* =====================================================
    Mẹ Chivas - Quản lý sản phẩm & hóa đơn (PWA, chạy offline)
    1) Tiện ích   2) Cơ sở dữ liệu   3) Cửa sổ, chia sẻ file   4) Sản phẩm
@@ -803,15 +803,16 @@ async function restore(file) {
   try {
     await write((ps, is, ms) => { ps.clear(); is.clear(); d.products.forEach(p => ps.put(p)); d.invoices.forEach(v => is.put(v)); ms.put({ key: 'settings', value: next }); ms.put({ key: 'seeded', value: 1 }); ms.delete('draft'); });
   } catch (e) { return fail(e); }
-  settings = next; sale = newSale(); stockIn = []; await loadAll(); render(); toast('Đã khôi phục dữ liệu'); fitPhotos().catch(console.error);
+  settings = next; sale = newSale(); stockIn = []; await loadAll(); await fillCosts(COST_UPDATE, true).catch(console.error); render(); toast('Đã khôi phục dữ liệu'); fitPhotos().catch(console.error);
 }
 // Điền giá nhập trong data.js, mỗi máy đúng 1 lần, chỉ món TRÙNG TÊN. Giá nhập cũ được giữ trong meta để còn lấy lại được.
-async function fillCosts({ id, costs }) {
-  if (await getMeta(id)) return 0;
+// missing = true: vừa khôi phục file sao lưu cũ, chỉ điền món chưa có giá nhập
+async function fillCosts({ id, costs }, missing) {
+  if (!missing && await getMeta(id)) return 0;
   const key = s => String(s ?? '').normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim();
-  const map = new Map(costs.map(([n, c]) => [key(n), c])), old = products.filter(p => map.has(key(p.name)));
+  const map = new Map(costs.map(([n, c]) => [key(n), c])), old = products.filter(p => map.has(key(p.name)) && !(missing && isNum(p.cost)));
   const list = old.map(p => ({ ...p, cost: map.get(key(p.name)) }));
-  await write((ps, is, ms) => { list.forEach(p => ps.put(p)); ms.put({ key: id, value: { at: Date.now(), old: old.map(p => [p.id, p.cost ?? null]) } }); });
+  await write((ps, is, ms) => { list.forEach(p => ps.put(p)); if (!missing) ms.put({ key: id, value: { at: Date.now(), old: old.map(p => [p.id, p.cost ?? null]) } }); });
   applyProducts(list);
   if (!sale.edit) sale.lines.forEach(l => { const p = list.find(x => x.id === l.pid); if (p) l.cost = p.cost; });
   return list.length;
