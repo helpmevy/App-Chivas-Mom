@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = 'v15'; // <<< MỖI LẦN SỬA CODE: đổi số ở 3 chỗ: đây, CACHE trong sw.js, ?v= trong index.html
+const APP_VERSION = 'v16'; // <<< MỖI LẦN SỬA CODE: đổi số ở 3 chỗ: đây, CACHE trong sw.js, ?v= trong index.html
 /* =====================================================
    Mẹ Chivas - Quản lý sản phẩm & hóa đơn (PWA, chạy offline)
    1) Tiện ích   2) Cơ sở dữ liệu   3) Cửa sổ, chia sẻ file   4) Sản phẩm
@@ -788,7 +788,7 @@ function vSettings() {
   $('#rs').onclick = async () => { const f = await pickFile('.json,application/json'); if (f) restore(f); };
 }
 async function backup() {
-  const t = new Date(), d = { app: 'mechivas', version: 1, exported: t.toISOString(), settings, products, invoices };
+  const t = new Date(), d = { app: 'mechivas', version: 1, exported: t.toISOString(), settings, products, invoices, draft: { sale, stockIn }, theme: document.documentElement.dataset.theme };
   const f = new File([JSON.stringify(d)], `mechivas-backup-${t.getFullYear()}${pad(t.getMonth() + 1)}${pad(t.getDate())}.json`, { type: 'application/json' });
   if (!await deliver([f])) return;
   lastBackup = Date.now(); await setMeta('lastBackup', lastBackup); if (tab === 'settings') vSettings(); drawBar();
@@ -799,11 +799,14 @@ async function restore(file) {
   if (!ok) return tell('Không dùng được file này', 'Đây không phải file sao lưu của Mẹ Chivas. Dữ liệu trên máy vẫn giữ nguyên.');
   const pics = d.products.filter(p => p.img).length;
   if (!await ask('Khôi phục dữ liệu?', `File ngày ${d.exported ? fdate(d.exported) : 'không rõ'}: ${d.products.length} sản phẩm (${pics} có ảnh), ${d.invoices.length} hóa đơn. Dữ liệu đang có trên máy (${products.length} sản phẩm, ${invoices.length} hóa đơn) sẽ được thay hết.`, 'Khôi phục', true)) return;
-  const next = { ...DEFAULTS, ...d.settings };
+  const next = { ...DEFAULTS, ...d.settings }, at = Date.parse(d.exported) || 0, dr = d.draft || {}; // file cũ không có draft, theme
+  const draft = { sale: Array.isArray(dr.sale?.lines) ? { ...newSale(), ...dr.sale } : newSale(), stockIn: Array.isArray(dr.stockIn) ? dr.stockIn : [] };
   try {
-    await write((ps, is, ms) => { ps.clear(); is.clear(); d.products.forEach(p => ps.put(p)); d.invoices.forEach(v => is.put(v)); ms.put({ key: 'settings', value: next }); ms.put({ key: 'seeded', value: 1 }); ms.delete('draft'); });
+    await write((ps, is, ms) => { ps.clear(); is.clear(); d.products.forEach(p => ps.put(p)); d.invoices.forEach(v => is.put(v)); ms.put({ key: 'settings', value: next }); ms.put({ key: 'seeded', value: 1 }); ms.put({ key: 'draft', value: draft }); ms.put({ key: 'lastBackup', value: at }); });
   } catch (e) { return fail(e); }
-  settings = next; sale = newSale(); stockIn = []; await loadAll(); await fillCosts(COST_UPDATE, true).catch(console.error); render(); toast('Đã khôi phục dữ liệu'); fitPhotos().catch(console.error);
+  settings = next; lastBackup = at; await loadAll(); sale = draft.sale; stockIn = draft.stockIn.filter(l => prod(l.pid));
+  if (THEMES.some(t => t[0] === d.theme)) setTheme(d.theme);
+  await fillCosts(COST_UPDATE, true).catch(console.error); render(); toast('Đã khôi phục dữ liệu'); fitPhotos().catch(console.error);
 }
 // Điền giá nhập trong data.js, mỗi máy đúng 1 lần, chỉ món TRÙNG TÊN. Giá nhập cũ được giữ trong meta để còn lấy lại được.
 // missing = true: vừa khôi phục file sao lưu cũ, chỉ điền món chưa có giá nhập
@@ -844,7 +847,13 @@ async function checkUpdate() {
   if (sw) {
     let had = !!sw.controller; // lần cài đầu tiên thì chưa cần mở lại
     sw.addEventListener('controllerchange', () => { if (!had) { had = true; return; } flushPrices(); if (sheets.length || document.activeElement?.matches('input,textarea')) reloadLater = true; else location.reload(); });
-    sw.register('sw.js').then(reg => { let last = Date.now(); document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - last > 36e5) { last = Date.now(); reg.update().catch(() => {}); } }); }, () => {});
+    sw.register('sw.js').then(reg => { // tìm bản mới mỗi lần mở app, và mỗi lần quay lại app (cách nhau ít nhất 1 phút)
+      let last = Date.now(); const look = () => reg.update().catch(() => {}); if (sw.controller) look();
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) return; if (reloadLater && !sheets.length) return location.reload();
+        if (Date.now() - last > 6e4) { last = Date.now(); look(); }
+      });
+    }, () => {});
   }
   document.addEventListener('visibilitychange', () => { if (document.hidden) flushPrices(); });
 
