@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = 'v12'; // <<< MỖI LẦN SỬA CODE: đổi số ở 3 chỗ: đây, CACHE trong sw.js, ?v= trong index.html
+const APP_VERSION = 'v13'; // <<< MỖI LẦN SỬA CODE: đổi số ở 3 chỗ: đây, CACHE trong sw.js, ?v= trong index.html
 /* =====================================================
    Mẹ Chivas - Quản lý sản phẩm & hóa đơn (PWA, chạy offline)
    1) Tiện ích   2) Cơ sở dữ liệu   3) Cửa sổ, chia sẻ file   4) Sản phẩm
@@ -181,13 +181,50 @@ async function drawImg(file, sizes, type = 'image/jpeg') { // trả về ảnh �
     });
   } finally { URL.revokeObjectURL(url); }
 }
-// Hỏi chụp hay chọn ảnh, xong gọi done(ảnh nhỏ cho danh sách, ảnh lớn để xem)
+/* Bỏ viền đen quanh ảnh (ảnh chụp màn hình, ảnh có dải đen). Ảnh gốc KHÔNG bị sửa, chỉ lưu khung cần hiện vào p.fit:
+   x, y, w, h là phần của ảnh (0 đến 1), r = rộng / cao. Đổi cách dò thì tăng FIT, app sẽ tự dò lại mọi ảnh */
+const FIT = 1;
+async function photoFit(src) {
+  const im = await new Promise((res, rej) => { const x = new Image(); x.onload = () => res(x); x.onerror = () => rej(new Error('Không đọc được ảnh')); x.src = src; });
+  const k = Math.min(1, 240 / Math.max(im.width, im.height)), W = Math.max(1, Math.round(im.width * k)), H = Math.max(1, Math.round(im.height * k));
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, W, H);
+  const d = g.getImageData(0, 0, W, H).data, dark = new Uint8Array(W * H);
+  for (let i = 0; i < dark.length; i++) { const r = d[i * 4], e = d[i * 4 + 1], b = d[i * 4 + 2], hi = Math.max(r, e, b); dark[i] = hi < 48 && hi - Math.min(r, e, b) < 18 ? 1 : 0; }
+  // Tìm đoạn có ảnh thật: bỏ các dòng đen ở hai đầu, bỏ luôn chữ giờ, nút bấm nằm lẻ trên nền đen
+  const span = ([lo, hi], [p, q], at) => {
+    const bs = []; let cur = null;
+    for (let i = lo; i < hi; i++) {
+      let n = 0; for (let j = p; j < q; j++) n += dark[at(i, j)];
+      n /= q - p; if (n >= .9) { cur = null; continue; }
+      if (!cur) bs.push(cur = { s: i, sum: 0 }); cur.e = i + 1; cur.sum += n;
+    }
+    if (!bs.length) return [lo, hi];
+    const len = b => b.e - b.s, max = Math.max(...bs.map(len)), junk = b => len(b) < (hi - lo) * .08 && len(b) < max * .25 && b.sum / len(b) >= .45;
+    while (junk(bs[0])) bs.shift(); while (junk(bs[bs.length - 1])) bs.pop();
+    const s = bs[0].s, e = bs[bs.length - 1].e; return [s > lo ? s + 2 : s, e < hi ? e - 2 : e]; // lấn vào 1 chút để không còn vệt đen ở mép
+  };
+  const row = (i, j) => i * W + j, col = (i, j) => j * W + i;
+  let y = span([0, H], [0, W], row), x = span([0, W], y, col); y = span(y, x, row);
+  if (x[1] - x[0] < W * .2 || y[1] - y[0] < H * .15) { x = [0, W]; y = [0, H]; } // gần như cả ảnh đều tối: để nguyên
+  return { v: FIT, r: im.width / im.height, x: x[0] / W, y: y[0] / H, w: (x[1] - x[0]) / W, h: (y[1] - y[0]) / H };
+}
+// Dò các ảnh chưa có khung (ảnh cũ, ảnh vừa khôi phục), mỗi ảnh chỉ 1 lần
+async function fitPhotos() {
+  const got = new Map();
+  for (const p of products.filter(p => p.img && p.fit?.v !== FIT)) try { got.set(p.img, await photoFit(p.img)); } catch (e) { console.error(e); }
+  const list = products.filter(p => got.has(p.img)); if (!list.length) return;
+  list.forEach(p => { p.fit = got.get(p.img); });
+  await write(s => list.forEach(p => s.put(p)));
+  if (tab === 'products' && !document.activeElement?.matches('input,textarea')) drawList();
+}
+// Hỏi chụp hay chọn ảnh, xong gọi done(ảnh nhỏ cho danh sách, ảnh lớn để xem, khung cần hiện)
 function choosePhoto(title, done) {
   const m = sheet({ title, body: `<div class="group">${[[1, 'camera', 'Chụp ảnh'], [0, 'image', 'Chọn ảnh có sẵn']].map(([k, i, s]) => `<button class="act" data-cam="${k}"><span class="tile">${ic(i)}</span><span class="nm"><b>${s}</b></span>${ic('chev')}</button>`).join('')}</div>` });
   m.addEventListener('click', async e => {
     const b = e.target.closest('[data-cam]'); if (!b) return;
     const f = await pickFile('image/*', b.dataset.cam === '1'); if (!f) return;
-    try { const [img, big] = await drawImg(f, [360, 1000]); m.close(); await done(img, big); } catch (err) { fail(err); }
+    try { const [img, big] = await drawImg(f, [360, 1000]), fit = await photoFit(img); m.close(); await done(img, big, fit); } catch (err) { fail(err); }
   });
 }
 
@@ -251,7 +288,19 @@ function drawBar() {
 
 const filtered = () => { const k = norm(q.trim()); return k ? products.filter(p => norm(p.name).includes(k)) : products; };
 const stockTxt = p => !isNum(p.stock) ? '' : p.stock > 0 ? `Còn ${fmt(p.stock)}` : '<span class="out">Hết hàng</span>';
-const photo = p => p.img ? `<img src="${esc(p.img)}" alt="" loading="lazy" decoding="async">` : ic('image');
+const css = o => `style="${Object.entries(o).map(([k, v]) => `${k}:${+(v * 100).toFixed(2)}%`).join(';')}"`;
+// Phóng phần sản phẩm ra kín khung vuông, lấy giữa
+function photo(p, src = p.img) {
+  if (!src) return ic('image');
+  const f = p.fit, m = f && Math.min(f.w * f.r, f.h);
+  return `<img src="${esc(src)}" alt="" loading="lazy" decoding="async" ${f ? 'class="fit" ' + css({ width: f.r / m, height: 1 / m, left: .5 - (f.x + f.w / 2) * f.r / m, top: .5 - (f.y + f.h / 2) / m }) : ''}>`;
+}
+// Xem ảnh lớn: hiện trọn sản phẩm, không có viền đen
+function bigPhoto(p) {
+  const f = p.fit, src = esc(p.big || p.img); if (!f) return `<img class="show" src="${src}" alt="${esc(p.name)}">`;
+  const k = f.w * f.r / f.h;
+  return `<div class="show crop" style="aspect-ratio:${k.toFixed(4)};width:min(100%,${(58 * k).toFixed(2)}vh)"><img class="fit" src="${src}" alt="${esc(p.name)}" ${css({ width: 1 / f.w, height: 1 / f.h, left: -f.x / f.w, top: -f.y / f.h })}></div>`;
+}
 const gainTxt = p => isNum(p.cost) ? `Lãi <span class="${p.price < p.cost ? 'neg' : 'pos'}">${vnd(p.price - p.cost)}</span>` : 'Chưa có giá nhập';
 const stepper = n => `<div class="st"><button data-a="dec" aria-label="Bớt">${ic('minus')}</button><b>${n}</b><button data-a="inc" aria-label="Thêm">${ic('plus')}</button></div>`;
 function rowHTML(p) {
@@ -293,7 +342,7 @@ function onRow(e) {
   const b = e.target.closest('[data-a]'), id = e.target.closest('.row')?.dataset.id, p = id && prod(id);
   if (!b || !p) return;
   if (b.dataset.a === 'edit') return editProduct(p);
-  if (b.dataset.a === 'photo') return p.img ? viewPhoto(p) : choosePhoto(p.name, (img, big) => setPhoto(p, img, big));
+  if (b.dataset.a === 'photo') return p.img ? viewPhoto(p) : choosePhoto(p.name, (...a) => setPhoto(p, ...a));
   const d = b.dataset.a === 'inc' ? 1 : -1, list = mode === 'in' ? stockIn : sale.lines, l = list.find(x => x.pid === id);
   if (l) { l.qty += d; if (l.qty < 1) list.splice(list.indexOf(l), 1); }
   else if (d > 0) list.push(mode === 'in' ? { pid: id, qty: 1, cost: p.cost } : saleLine(p));
@@ -301,14 +350,14 @@ function onRow(e) {
   if (box && n) box.textContent = n; else drawRow(id);
   drawBar(); saveDraft();
 }
-async function setPhoto(p, img, big) {
-  const old = { img: p.img, big: p.big };
-  p.img = img; if (big) p.big = big; else delete p.big;
+async function setPhoto(p, img, big, fit) {
+  const old = { img: p.img, big: p.big, fit: p.fit };
+  p.img = img; if (big) p.big = big; else delete p.big; if (fit) p.fit = fit; else delete p.fit;
   try { await write(s => s.put(p)); drawRow(p.id); toast(img ? 'Đã lưu ảnh' : 'Đã xóa ảnh'); } catch (e) { Object.assign(p, old); fail(e); }
 }
 function viewPhoto(p) {
-  const m = sheet({ title: p.name, body: `<img class="show" src="${esc(p.big || p.img)}" alt="${esc(p.name)}">`, foot: `<button class="btn bad" data-del>Xóa ảnh</button><button class="btn" data-new>${ic('camera')}Đổi ảnh</button>` });
-  m.q('[data-new]').onclick = () => { m.close(); choosePhoto(p.name, (img, big) => setPhoto(p, img, big)); };
+  const m = sheet({ title: p.name, body: bigPhoto(p), foot: `<button class="btn bad" data-del>Xóa ảnh</button><button class="btn" data-new>${ic('camera')}Đổi ảnh</button>` });
+  m.q('[data-new]').onclick = () => { m.close(); choosePhoto(p.name, (...a) => setPhoto(p, ...a)); };
   m.q('[data-del]').onclick = async () => { if (await ask('Xóa ảnh?', p.name, 'Xóa ảnh', true)) { m.close(); setPhoto(p, ''); } };
 }
 
@@ -342,13 +391,13 @@ function editProduct(old) {
       <p class="gain" id="eGain"></p>`,
     foot: `${old ? '<button class="btn bad" id="eDel">Xóa</button>' : ''}<button class="btn" id="eSave">Lưu</button>`
   });
-  const showImg = () => m.q('#eImg').innerHTML = p.img ? `<img src="${esc(p.img)}" alt="Ảnh sản phẩm">` : `<span>${ic('camera')}Thêm ảnh</span>`;
+  const showImg = () => m.q('#eImg').innerHTML = p.img ? photo(p, p.big || p.img) : `<span>${ic('camera')}Thêm ảnh</span>`;
   const gain = () => {
     const c = money(m.q('#eCost')), x = money(m.q('#ePrice')); grow(m.q('#eName'));
     m.q('#eGain').innerHTML = isNaN(c) || isNaN(x) ? 'Gõ tắt được: 120 là 120,000 đ' : `Lãi <span class="${x < c ? 'neg' : 'pos'}">${vnd(x - c)}</span> mỗi sản phẩm`;
   };
   showImg(); gain(); m.addEventListener('input', gain);
-  m.q('#eImg').onclick = () => choosePhoto('Ảnh sản phẩm', (img, big) => { p.img = img; p.big = big; showImg(); });
+  m.q('#eImg').onclick = () => choosePhoto('Ảnh sản phẩm', (img, big, fit) => { Object.assign(p, { img, big, fit }); showImg(); });
   m.q('#eSave').onclick = async () => {
     p.name = m.q('#eName').value.replace(/\s*\n\s*/g, ' ').trim(); p.price = money(m.q('#ePrice'));
     const c = money(m.q('#eCost')), s = m.q('#eStock').value.replace(/\D/g, '');
@@ -360,7 +409,7 @@ function editProduct(old) {
     try { await write(st => st.put(p)); } catch (e) { return fail(e); }
     if (old) { const was = old.price; products[products.indexOf(old)] = p; syncPrice(p, was); sale.lines.forEach(l => { if (l.pid === p.id && !sale.edit) { l.name = p.name; if (isNum(p.cost)) l.cost = p.cost; else delete l.cost; } }); saveDraft(); }
     else products.unshift(p);
-    m.close(); refreshList(); toast('Đã lưu');
+    m.close(); refreshList(); toast('Đã lưu'); fitPhotos().catch(console.error);
   };
   if (old) m.q('#eDel').onclick = async () => {
     if (!await ask('Xóa sản phẩm?', `"${old.name}" sẽ bị xóa khỏi danh sách. Hóa đơn cũ vẫn giữ nguyên.`, 'Xóa', true)) return;
@@ -754,7 +803,7 @@ async function restore(file) {
   try {
     await write((ps, is, ms) => { ps.clear(); is.clear(); d.products.forEach(p => ps.put(p)); d.invoices.forEach(v => is.put(v)); ms.put({ key: 'settings', value: next }); ms.put({ key: 'seeded', value: 1 }); ms.delete('draft'); });
   } catch (e) { return fail(e); }
-  settings = next; sale = newSale(); stockIn = []; await loadAll(); render(); toast('Đã khôi phục dữ liệu');
+  settings = next; sale = newSale(); stockIn = []; await loadAll(); render(); toast('Đã khôi phục dữ liệu'); fitPhotos().catch(console.error);
 }
 // Điền giá nhập trong data.js, mỗi máy đúng 1 lần, chỉ món TRÙNG TÊN. Giá nhập cũ được giữ trong meta để còn lấy lại được.
 async function fillCosts({ id, costs }) {
@@ -821,6 +870,7 @@ async function checkUpdate() {
     const d = await getMeta('draft'); if (d) { sale = { ...newSale(), ...d.sale }; stockIn = (d.stockIn || []).filter(l => prod(l.pid)); }
     const filled = await fillCosts(COST_UPDATE).catch(e => { console.error(e); return 0; }); // lỗi thì lần mở sau điền lại
     render(); if (filled) toast(`Đã điền giá nhập ${filled} sản phẩm`);
+    fitPhotos().catch(console.error); // lỗi thì ảnh vẫn hiện như cũ, lần mở sau dò lại
   } catch (e) {
     console.error(e);
     $('#view').innerHTML = '<div class="panel empty"><b>Chưa mở được dữ liệu</b>Dữ liệu vẫn nằm trên máy. Hãy đóng hẳn app rồi mở lại. Đừng xóa app.</div>';

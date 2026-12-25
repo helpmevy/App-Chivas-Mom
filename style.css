@@ -181,8 +181,9 @@ main{max-width:640px;margin:0 auto;padding:calc(var(--sat) + 18px) 16px calc(var
 .ph,.tile{flex:none;display:grid;place-items:center;overflow:hidden;color:var(--fa);background:var(--tile);box-shadow:var(--tilesh)}
 .ph{position:relative;width:56px;height:56px;border-radius:17px}
 .ph svg{stroke-width:1.25}
-/* absolute: nếu để ảnh nằm trong lưới, ảnh dọc sẽ đẩy khung cao lên và bị cắt mất phần dưới. contain: luôn thấy trọn ảnh */
-.ph img,.bigph img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
+/* absolute: nếu để ảnh nằm trong lưới, ảnh dọc sẽ đẩy khung cao lên và bị cắt mất phần dưới. .fit: vị trí do hàm photo() tính */
+.ph img,.bigph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.ph .fit,.bigph .fit,.show .fit{position:absolute;inset:auto;max-width:none;max-height:none;object-fit:fill;display:block}
 .nm{flex:1;min-width:0;text-align:left}
 .nm b{display:block;font-weight:500;line-height:1.3;overflow-wrap:anywhere}
 .nm small{display:block;margin-top:3px;font-size:14px;color:var(--mu);font-variant-numeric:tabular-nums}
@@ -319,6 +320,7 @@ summary{list-style:none;cursor:pointer}summary::-webkit-details-marker{display:n
 .bigph{position:relative;display:grid;place-items:center;width:148px;height:148px;margin:2px auto 20px;border-radius:38px;overflow:hidden;color:var(--mu);font-size:15px;font-weight:500;background:var(--tile2);box-shadow:var(--e1)}
 .bigph svg{width:32px;height:32px;stroke-width:1.2;margin:0 auto 8px;color:var(--bigic)}
 .show{display:block;width:100%;max-height:58vh;object-fit:contain;border-radius:24px;background:var(--group);margin-bottom:8px}
+.show.crop{position:relative;overflow:hidden;max-height:none;margin:0 auto 8px}
 .gain{min-height:22px;text-align:center;font-size:15px;color:var(--mu);margin:0 0 8px}
 .gain span{font-weight:600}
 .acts{display:flex;width:100%;gap:2px}
