@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = 'v11'; // <<< MỖI LẦN SỬA CODE: đổi số ở 3 chỗ: đây, CACHE trong sw.js, ?v= trong index.html
+const APP_VERSION = 'v12'; // <<< MỖI LẦN SỬA CODE: đổi số ở 3 chỗ: đây, CACHE trong sw.js, ?v= trong index.html
 /* =====================================================
    Mẹ Chivas - Quản lý sản phẩm & hóa đơn (PWA, chạy offline)
    1) Tiện ích   2) Cơ sở dữ liệu   3) Cửa sổ, chia sẻ file   4) Sản phẩm
@@ -746,7 +746,6 @@ async function backup() {
 }
 async function restore(file) {
   let d; try { d = JSON.parse(await file.text()); } catch { }
-  if (d?.app === 'mechivas-gianhap' && Array.isArray(d.costs)) return importCosts(d.costs);
   const ok = d && Array.isArray(d.products) && Array.isArray(d.invoices) && [...d.products, ...d.invoices].every(x => x && x.id) && d.invoices.every(v => Array.isArray(v.items));
   if (!ok) return tell('Không dùng được file này', 'Đây không phải file sao lưu của Mẹ Chivas. Dữ liệu trên máy vẫn giữ nguyên.');
   const pics = d.products.filter(p => p.img).length;
@@ -757,21 +756,16 @@ async function restore(file) {
   } catch (e) { return fail(e); }
   settings = next; sale = newSale(); stockIn = []; await loadAll(); render(); toast('Đã khôi phục dữ liệu');
 }
-// File giá nhập [[tên, giá], ...]: chỉ đổi giá nhập của món TRÙNG TÊN, mọi thứ khác giữ nguyên.
-// Kho GitHub này công khai nên đừng để file giá nhập vào đây.
-async function importCosts(costs) {
-  flushPrices();
+// Điền giá nhập trong data.js, mỗi máy đúng 1 lần, chỉ món TRÙNG TÊN. Giá nhập cũ được giữ trong meta để còn lấy lại được.
+async function fillCosts({ id, costs }) {
+  if (await getMeta(id)) return 0;
   const key = s => String(s ?? '').normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim();
-  const map = new Map(costs.filter(c => Array.isArray(c) && c[0] && c[1] > 0).map(([n, c]) => [key(n), +c]));
-  const list = products.filter(p => map.has(key(p.name))).map(p => ({ ...p, cost: map.get(key(p.name)) }));
-  const has = new Set(products.map(p => key(p.name))), miss = costs.filter(c => !has.has(key(c[0]))).map(c => c[0]);
-  const skip = miss.length ? ` Bỏ qua ${miss.length} món không có trong app: ${miss.join('; ')}.` : '';
-  if (!list.length) return tell('Không có món nào trùng tên', 'Dữ liệu trên máy vẫn giữ nguyên.');
-  if (!await ask('Điền giá nhập?', `Điền giá nhập cho ${list.length} sản phẩm trùng tên. Giá bán, ảnh và hóa đơn giữ nguyên.${skip}`, 'Điền giá')) return;
-  try { await write(s => list.forEach(p => s.put(p))); } catch (e) { return fail(e); }
+  const map = new Map(costs.map(([n, c]) => [key(n), c])), old = products.filter(p => map.has(key(p.name)));
+  const list = old.map(p => ({ ...p, cost: map.get(key(p.name)) }));
+  await write((ps, is, ms) => { list.forEach(p => ps.put(p)); ms.put({ key: id, value: { at: Date.now(), old: old.map(p => [p.id, p.cost ?? null]) } }); });
   applyProducts(list);
   if (!sale.edit) sale.lines.forEach(l => { const p = list.find(x => x.id === l.pid); if (p) l.cost = p.cost; });
-  saveDraft(); toast(`Đã điền giá nhập ${list.length} sản phẩm`);
+  return list.length;
 }
 async function checkUpdate() {
   const r = $('#chkR'); r.textContent = 'Đang kiểm tra…';
@@ -825,7 +819,8 @@ async function checkUpdate() {
     await loadAll();
     lastBackup = (await getMeta('lastBackup')) || 0;
     const d = await getMeta('draft'); if (d) { sale = { ...newSale(), ...d.sale }; stockIn = (d.stockIn || []).filter(l => prod(l.pid)); }
-    render();
+    const filled = await fillCosts(COST_UPDATE).catch(e => { console.error(e); return 0; }); // lỗi thì lần mở sau điền lại
+    render(); if (filled) toast(`Đã điền giá nhập ${filled} sản phẩm`);
   } catch (e) {
     console.error(e);
     $('#view').innerHTML = '<div class="panel empty"><b>Chưa mở được dữ liệu</b>Dữ liệu vẫn nằm trên máy. Hãy đóng hẳn app rồi mở lại. Đừng xóa app.</div>';
