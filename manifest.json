@@ -10,8 +10,8 @@
   "theme_color": "#f6f3ee",
   "lang": "vi",
   "icons": [
-    { "src": "icons/hoadon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icons/hoadon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "icons/hoadon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "icons/iphone-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/iphone-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/iphone-512m.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }

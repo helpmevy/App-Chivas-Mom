@@ -2,10 +2,10 @@
    MỖI LẦN SỬA CODE: đổi số ở 3 chỗ: CACHE ở đây, APP_VERSION trong app.js, ?v= trong index.html.
    Máy thấy số mới sẽ tải trọn bộ file mới rồi tự mở lại app. Không đụng tới dữ liệu đã lưu. */
 const PREFIX = 'mechivas-';
-const CACHE = PREFIX + 'v19';
+const CACHE = PREFIX + 'v20';
 const FILES = ['./', 'style.css', 'app.js', 'data.js', 'manifest.json', 'qr.png',
   'lib/html2canvas.min.js', 'lib/jspdf.umd.min.js', 'lib/exceljs.min.js',
-  'icons/hoadon-180.png', 'icons/hoadon-192.png', 'icons/hoadon-512.png'];
+  'icons/iphone-180.png', 'icons/iphone-192.png', 'icons/iphone-512.png', 'icons/iphone-512m.png'];
 
 self.addEventListener('install', e => {
   // Tải đủ hết mới dùng bản mới; thiếu một file thì máy vẫn giữ bản cũ
